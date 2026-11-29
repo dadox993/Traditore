@@ -547,8 +547,36 @@ input:focus {
 }
 
 /* =======================================================
-   6. MISSIONI RELIQUIA, TIMER 30s & MONOCOLO
+   6. BRIEFING RELIQUIA, MISSIONI & MONOCOLO
    ======================================================= */
+.briefing-relic-frame {
+  width: 148px;
+  height: 148px;
+  margin: 14px auto 18px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 2px solid rgba(212, 175, 55, 0.55);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 0 24px rgba(212, 175, 55, 0.18);
+  background: var(--bg-elevated);
+}
+
+.briefing-relic-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.briefing-statement {
+  font-family: 'Cinzel', serif;
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  text-transform: uppercase;
+}
+
 .mission-top-row {
   display: flex;
   align-items: center;
@@ -1259,4 +1287,4 @@ input:focus {
   40% { transform: translate(7px, -5px); }
   60% { transform: translate(-5px, -3px); }
   80% { transform: translate(5px, 3px); }
-   }
+}
