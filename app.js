@@ -54,12 +54,20 @@ const FAITHFUL_SPY_CLUES = [
 ];
 
 // =======================================================
-// 2. AUDIO NATIVO iOS / ANDROID (Web Audio API)
+// 2. AUDIO NATIVO & VIBRAZIONE (Web Audio API + Vibration API)
 // =======================================================
 let soundEnabled = true;
 let audioCtx = null;
 
-function playTone(freq = 440, duration = 0.25, type = 'sine') {
+function vibrateDevice(pattern = [120, 60, 220]) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch (e) { /* Ignora se non supportato */ }
+}
+
+function playTone(freq = 440, duration = 0.25, type = 'sine', peakGain = 0.12) {
   if (!soundEnabled) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -68,7 +76,7 @@ function playTone(freq = 440, duration = 0.25, type = 'sine') {
     const gain = audioCtx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.setValueAtTime(peakGain, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -79,15 +87,19 @@ function playTone(freq = 440, duration = 0.25, type = 'sine') {
 
 function playCueSound(cueType) {
   if (!soundEnabled) return;
-  if (cueType === 'JUSTICIAR_CHARGE') {
+  if (cueType === 'TRAITOR_STRIKE') {
+    playTone(130, 0.26, 'sawtooth', 0.18);
+    setTimeout(() => playTone(92, 0.36, 'triangle', 0.2), 110);
+    setTimeout(() => playTone(310, 0.14, 'square', 0.08), 190);
+  } else if (cueType === 'JUSTICIAR_CHARGE') {
     playTone(196, 0.22, 'sawtooth');
     setTimeout(() => playTone(261.6, 0.34, 'triangle'), 160);
   } else if (cueType === 'MORNING_SAFE') {
     playTone(523.25, 0.2, 'sine');
     setTimeout(() => playTone(659.25, 0.28, 'sine'), 140);
   } else if (cueType === 'MORNING_VICTIM') {
-    playTone(220, 0.28, 'triangle');
-    setTimeout(() => playTone(164.8, 0.38, 'sawtooth'), 180);
+    playTone(185, 0.28, 'sawtooth', 0.16);
+    setTimeout(() => playTone(123.5, 0.42, 'triangle', 0.18), 160);
   }
 }
 
@@ -334,8 +346,10 @@ let state = {
   roleRevealedLocally: false,
   missionAnswered: false,
   missionTimerInterval: null,
+  assassinationTimeout: null,
   lastReadChatTs: Number(localStorage.getItem('trd_chat_ts') || 0),
   lastMorningCueKey: null,
+  lastAssassinationCueKey: null,
   roomRef: null,
   secretRef: null,
   roomData: null,
@@ -379,6 +393,48 @@ function showToast(msg) {
   setTimeout(() => t.classList.add('hidden'), 2600);
 }
 
+function hideAssassinationOverlay() {
+  const overlay = $('assassinationSlashOverlay');
+  if (overlay) overlay.classList.add('hidden');
+  if (state.assassinationTimeout) {
+    clearTimeout(state.assassinationTimeout);
+    state.assassinationTimeout = null;
+  }
+}
+
+function triggerAssassinationOverlay(victimName, cueKey) {
+  if (state.lastAssassinationCueKey === cueKey) return;
+  state.lastAssassinationCueKey = cueKey;
+
+  const overlay = $('assassinationSlashOverlay');
+  const headline = $('assassinationHeadline');
+  if (!overlay || !headline) return;
+
+  headline.textContent = `${victimName} è stato assassinato nella notte.`;
+  overlay.classList.remove('hidden');
+
+  const gash = overlay.querySelector('.slash-gash');
+  const content = overlay.querySelector('.slash-content');
+  if (gash) {
+    gash.style.animation = 'none';
+    void gash.offsetWidth;
+    gash.style.animation = '';
+  }
+  if (content) {
+    content.style.animation = 'none';
+    void content.offsetWidth;
+    content.style.animation = '';
+  }
+
+  playCueSound('MORNING_VICTIM');
+  vibrateDevice([100, 50, 240, 60, 280]);
+
+  if (state.assassinationTimeout) clearTimeout(state.assassinationTimeout);
+  state.assassinationTimeout = setTimeout(() => {
+    hideAssassinationOverlay();
+  }, 4200);
+}
+
 function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $(screenId).classList.add('active');
@@ -412,6 +468,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (inviteCode) {
     $('roomCodeInput').value = inviteCode.toUpperCase().slice(0, 4);
   }
+
+  $('assassinationSlashOverlay')?.addEventListener('click', hideAssassinationOverlay);
 
   $('soundToggleBtn').addEventListener('click', () => {
     soundEnabled = !soundEnabled;
@@ -455,8 +513,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('advanceToVotingBtn').addEventListener('click', () => {
     clearInterval(state.missionTimerInterval);
+    const room = state.roomData;
+    const nextPhase = (room?.meta?.round === 1 && room?.meta?.firstNightBeforeVote) ? 'NIGHT' : 'VOTING';
     db.ref(`rooms/${state.roomCode}/meta`).update({
-      phase: 'VOTING',
+      phase: nextPhase,
       missionEndsAt: null
     });
   });
@@ -516,7 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('confirmNightKillBtn').addEventListener('click', submitNightAction);
   $('sendTraitorChatBtn').addEventListener('click', sendTraitorChat);
-  $('nextRoundBtn').addEventListener('click', startNextRound);
+  $('nextRoundBtn').addEventListener('click', handleMorningContinue);
   $('playAgainBtn').addEventListener('click', resetToLobby);
 
   if (state.roomCode && state.playerId) {
@@ -540,6 +600,7 @@ async function createRoom() {
       hostId: pid,
       phase: 'LOBBY',
       round: 1,
+      firstNightBeforeVote: true,
       missionType: 'SHIELD',
       missionDeck: getShuffledMissionDeck(),
       deckCursor: 0,
@@ -647,6 +708,7 @@ function clearSession() {
   if (state.secretRef) state.secretRef.off();
   clearInterval(state.missionTimerInterval);
   state.missionTimerInterval = null;
+  hideAssassinationOverlay();
   localStorage.removeItem('trd_room');
   localStorage.removeItem('trd_pid');
   state.roomCode = null;
@@ -657,6 +719,7 @@ function clearSession() {
   state.justiciarMode = false;
   state.justiciarTargets = [];
   state.lastMorningCueKey = null;
+  state.lastAssassinationCueKey = null;
   $('roomBadge').classList.add('hidden');
   $('leaveBtn').classList.add('hidden');
   $('spectatorBanner').classList.add('hidden');
@@ -684,6 +747,10 @@ function renderCurrentPhase() {
   if (meta.phase !== 'MISSION') {
     clearInterval(state.missionTimerInterval);
     state.missionTimerInterval = null;
+  }
+
+  if (meta.phase !== 'MORNING') {
+    hideAssassinationOverlay();
   }
 
   const isHost = meta.hostId === state.playerId;
@@ -734,6 +801,7 @@ function renderLobby(room, isHost) {
   state.justiciarMode = false;
   state.justiciarTargets = [];
   state.lastMorningCueKey = null;
+  state.lastAssassinationCueKey = null;
   $('lobbyCodeDisplay').textContent = state.roomCode;
 
   const entries = Object.entries(room.players || {});
@@ -824,6 +892,7 @@ async function startGame() {
 
   updates[`rooms/${state.roomCode}/meta/phase`] = 'ROLE_REVEAL';
   updates[`rooms/${state.roomCode}/meta/round`] = 1;
+  updates[`rooms/${state.roomCode}/meta/firstNightBeforeVote`] = true;
   updates[`rooms/${state.roomCode}/meta/missionType`] = 'SHIELD';
   updates[`rooms/${state.roomCode}/meta/missionDeck`] = getShuffledMissionDeck();
   updates[`rooms/${state.roomCode}/meta/deckCursor`] = 0;
@@ -937,7 +1006,7 @@ function renderMissionPhase(room, isHost) {
     relicImg.alt = 'Scudo';
     $('missionEyebrow').innerHTML = `ROUND <span class="round-num">${room.meta.round}</span> • 1ª MISSIONE UNICA`;
     $('missionPhaseTitle').textContent = 'Missione per lo Scudo';
-    $('missionPhaseSubtitle').textContent = '30 secondi: rispondi bene e veloce per vincere lo Scudo segreto.';
+    $('missionPhaseSubtitle').textContent = '30 secondi: rispondi bene e veloce per vincere lo Scudo segreto prima della notte.';
   }
 
   $('hostMissionNext').classList.toggle('hidden', !isHost);
@@ -1059,7 +1128,8 @@ async function evaluateMissionCompletion(forceFinish = false) {
         updates[`rooms/${state.roomCode}/secrets/${id}/hasShield`] = (id === bestId);
       });
       updates[`rooms/${state.roomCode}/meta/shieldWinnerId`] = bestId;
-      updates[`rooms/${state.roomCode}/meta/phase`] = 'VOTING';
+      const nextPhaseAfterShield = (room.meta.round === 1 && room.meta.firstNightBeforeVote) ? 'NIGHT' : 'VOTING';
+      updates[`rooms/${state.roomCode}/meta/phase`] = nextPhaseAfterShield;
       await db.ref().update(updates);
       await appendChronicleEvent(
         room.meta.round,
@@ -1613,6 +1683,7 @@ function renderNightPhase(room) {
       card.onclick = () => {
         state.selectedNightTargetId = id;
         playTone(260, 0.15);
+        vibrateDevice(55);
         renderNightPhase(room);
       };
       grid.appendChild(card);
@@ -1672,6 +1743,9 @@ async function submitNightAction() {
   const isBlitzFirstNight = totalPlayers <= 4 && room.meta.round === 1;
   const protectedByShield = room.meta.shieldWinnerId === targetId;
 
+  playCueSound('TRAITOR_STRIKE');
+  vibrateDevice([90, 45, 220, 55, 320]);
+
   const updates = {
     [`rooms/${state.roomCode}/nightChat`]: null
   };
@@ -1681,6 +1755,7 @@ async function submitNightAction() {
   if (isBlitzFirstNight) {
     updates[`rooms/${state.roomCode}/meta/morningInfo`] = {
       eliminated: false,
+      victimName: null,
       icon: '🗡️',
       title: 'Notte di Avvertimento!',
       text: `I Traditori hanno lasciato un avvertimento a ${targetPlayer.name}, ma nella prima notte Blitz nessuno viene eliminato.`
@@ -1689,6 +1764,7 @@ async function submitNightAction() {
   } else if (protectedByShield) {
     updates[`rooms/${state.roomCode}/meta/morningInfo`] = {
       eliminated: false,
+      victimName: null,
       icon: SHIELD_IMG,
       title: 'Nessuno è stato eliminato!',
       text: 'I Traditori hanno colpito nell’ombra, ma lo Scudo segreto ha salvato la vittima!'
@@ -1698,11 +1774,12 @@ async function submitNightAction() {
     updates[`rooms/${state.roomCode}/players/${targetId}/alive`] = false;
     updates[`rooms/${state.roomCode}/meta/morningInfo`] = {
       eliminated: true,
+      victimName: targetPlayer.name,
       icon: ANON_AVATAR,
-      title: `${targetPlayer.name} non si è svegliato`,
-      text: 'Qualcuno è stato eliminato durante la notte. Il suo ruolo resterà segreto fino a fine partita.'
+      title: `${targetPlayer.name} è stato assassinato nella notte.`,
+      text: 'Qualcuno è stato assassinato durante la notte. Il suo ruolo resterà segreto fino a fine partita.'
     };
-    chronicleText = `${targetPlayer.name} è stato eliminato durante la notte.`;
+    chronicleText = `${targetPlayer.name} è stato assassinato nella notte.`;
   }
 
   updates[`rooms/${state.roomCode}/meta/phase`] = 'MORNING';
@@ -1718,9 +1795,13 @@ function renderMorningPhase(room, isHost) {
   if (!info) return;
 
   const cueKey = `${room.meta.round}_${info.title}_${info.eliminated ? '1' : '0'}`;
-  if (state.lastMorningCueKey !== cueKey) {
+
+  if (info.eliminated) {
+    const victimName = info.victimName || 'Qualcuno';
+    triggerAssassinationOverlay(victimName, cueKey);
+  } else if (state.lastMorningCueKey !== cueKey) {
     state.lastMorningCueKey = cueKey;
-    playCueSound(info.eliminated ? 'MORNING_VICTIM' : 'MORNING_SAFE');
+    playCueSound('MORNING_SAFE');
   }
 
   setContainerAvatar($('morningIcon'), info.icon, info.title || 'Alba');
@@ -1736,8 +1817,31 @@ function renderMorningPhase(room, isHost) {
     badge.classList.add('hidden');
   }
 
+  const isFirstNightBeforeVote = room.meta.round === 1 && !!room.meta.firstNightBeforeVote;
+  if ($('nextRoundBtn')) {
+    $('nextRoundBtn').textContent = isFirstNightBeforeVote
+      ? 'Apri la Tavola Rotonda'
+      : 'Inizia Nuovo Round';
+  }
+
   $('hostMorningNext').classList.toggle('hidden', !isHost);
   $('guestMorningWait').classList.toggle('hidden', isHost);
+}
+
+async function handleMorningContinue() {
+  hideAssassinationOverlay();
+  const room = state.roomData;
+  if (!room) return;
+
+  if (room.meta.round === 1 && room.meta.firstNightBeforeVote) {
+    await db.ref(`rooms/${state.roomCode}/meta`).update({
+      firstNightBeforeVote: false,
+      phase: 'VOTING'
+    });
+    return;
+  }
+
+  await startNextRound();
 }
 
 async function startNextRound() {
@@ -1748,6 +1852,7 @@ async function startNextRound() {
 
   const updates = {
     [`rooms/${state.roomCode}/meta/round`]: nextRound,
+    [`rooms/${state.roomCode}/meta/firstNightBeforeVote`]: false,
     [`rooms/${state.roomCode}/meta/deckCursor`]: nextCursor,
     [`rooms/${state.roomCode}/meta/shieldWinnerId`]: null,
     [`rooms/${state.roomCode}/meta/missionType`]: nextMissionType
@@ -1862,6 +1967,7 @@ async function resetToLobby() {
   const updates = {
     [`rooms/${state.roomCode}/meta/phase`]: 'LOBBY',
     [`rooms/${state.roomCode}/meta/round`]: 1,
+    [`rooms/${state.roomCode}/meta/firstNightBeforeVote`]: true,
     [`rooms/${state.roomCode}/meta/missionType`]: 'SHIELD',
     [`rooms/${state.roomCode}/meta/missionEndsAt`]: null,
     [`rooms/${state.roomCode}/meta/shieldWinnerId`]: null,
@@ -1888,4 +1994,4 @@ async function resetToLobby() {
   });
 
   await db.ref().update(updates);
-}
+                   }
