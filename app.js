@@ -937,7 +937,7 @@ async function startGame() {
   updates[`rooms/${state.roomCode}/meta/monocleWinnerId`] = null;
   updates[`rooms/${state.roomCode}/meta/monocleResult`] = null;
   updates[`rooms/${state.roomCode}/meta/justiciarWinnerId`] = null;
-  updates[`rooms/${state.roomCode}/meta/justiciarUsed`]: false;
+  updates[`rooms/${state.roomCode}/meta/justiciarUsed`] = false;
   updates[`rooms/${state.roomCode}/meta/winnerHeadline`] = null;
   updates[`rooms/${state.roomCode}/meta/winnerSummary`] = null;
   updates[`rooms/${state.roomCode}/generalChat`] = null;
@@ -2084,4 +2084,4 @@ async function resetToLobby() {
   });
 
   await db.ref().update(updates);
-                                                                                     }
+   }
