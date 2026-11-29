@@ -22,6 +22,27 @@ const MONOCLE_IMG = "cannocchiale.jpg";
 const JUSTICIAR_IMG = "giustiziere.jpg";
 const ANON_AVATAR = "avataranonimo.jpg";
 
+const MISSION_BRIEFINGS = {
+  SHIELD: {
+    eyebrowSuffix: "1ª MISSIONE • SCUDO",
+    img: SHIELD_IMG,
+    alt: "Scudo",
+    statement: "MISSIONE N°1: VINCI LO SCUDO CHE TI RENDERÀ IMMUNE NELLA NOTTE."
+  },
+  MONOCLE: {
+    eyebrowSuffix: "2ª MISSIONE • MONOCOLO",
+    img: MONOCLE_IMG,
+    alt: "Monocolo",
+    statement: "Missione 2: VINCI IL MONOCOLO PER SPIARE UNO DEI GIOCATORI E SCOPRIRE QUALCOSA IN PIÙ."
+  },
+  JUSTICIAR: {
+    eyebrowSuffix: "3ª MISSIONE • GIUSTIZIERE",
+    img: JUSTICIAR_IMG,
+    alt: "Giustiziere",
+    statement: "Missione 3: DIVENTA GIUSTIZIERE E PROVA A GIUSTIZIARE IL O I TRADITORI (DIPENDE DA QUANTI CE NE SONO) SE SBAGLI SARAI ESILIATO."
+  }
+};
+
 const TRAITOR_PERSONA = {
   avatar: "traditore.jpeg",
   label: "TRADITORE"
@@ -508,7 +529,16 @@ document.addEventListener('DOMContentLoaded', () => {
   $('confirmRoleBtn').addEventListener('click', async () => {
     $('confirmRoleBtn').disabled = true;
     await db.ref(`rooms/${state.roomCode}/players/${state.playerId}/ready`).set(true);
-    checkAllPlayersReadyForMission();
+    checkAllPlayersReadyForRole();
+  });
+
+  $('briefingContinueBtn').addEventListener('click', async () => {
+    const me = state.roomData?.players?.[state.playerId];
+    if (!me || !me.alive || me.missionBriefingReady) return;
+    $('briefingContinueBtn').disabled = true;
+    playTone(580, 0.14, 'triangle');
+    await db.ref(`rooms/${state.roomCode}/players/${state.playerId}/missionBriefingReady`).set(true);
+    checkAllPlayersReadyForMissionStart();
   });
 
   $('advanceToVotingBtn').addEventListener('click', () => {
@@ -623,6 +653,7 @@ async function createRoom() {
         alive: true,
         online: true,
         ready: false,
+        missionBriefingReady: false,
         votedFor: null,
         missionScore: null
       }
@@ -655,6 +686,7 @@ async function joinRoom() {
     alive: true,
     online: true,
     ready: false,
+    missionBriefingReady: false,
     votedFor: null,
     missionScore: null
   });
@@ -769,6 +801,9 @@ function renderCurrentPhase() {
       break;
     case 'ROLE_REVEAL':
       renderRolePhase(room);
+      break;
+    case 'MISSION_BRIEFING':
+      renderMissionBriefingPhase(room);
       break;
     case 'MISSION':
       renderMissionPhase(room, isHost);
@@ -886,6 +921,7 @@ async function startGame() {
     updates[`rooms/${state.roomCode}/players/${id}/avatar`] = ANON_AVATAR;
     updates[`rooms/${state.roomCode}/players/${id}/alive`] = true;
     updates[`rooms/${state.roomCode}/players/${id}/ready`] = false;
+    updates[`rooms/${state.roomCode}/players/${id}/missionBriefingReady`] = false;
     updates[`rooms/${state.roomCode}/players/${id}/votedFor`] = null;
     updates[`rooms/${state.roomCode}/players/${id}/missionScore`] = null;
   });
@@ -901,7 +937,7 @@ async function startGame() {
   updates[`rooms/${state.roomCode}/meta/monocleWinnerId`] = null;
   updates[`rooms/${state.roomCode}/meta/monocleResult`] = null;
   updates[`rooms/${state.roomCode}/meta/justiciarWinnerId`] = null;
-  updates[`rooms/${state.roomCode}/meta/justiciarUsed`] = false;
+  updates[`rooms/${state.roomCode}/meta/justiciarUsed`]: false;
   updates[`rooms/${state.roomCode}/meta/winnerHeadline`] = null;
   updates[`rooms/${state.roomCode}/meta/winnerSummary`] = null;
   updates[`rooms/${state.roomCode}/generalChat`] = null;
@@ -960,15 +996,68 @@ function renderRoleCard() {
   }
 }
 
-async function checkAllPlayersReadyForMission() {
+async function checkAllPlayersReadyForRole() {
   const snap = await db.ref(`rooms/${state.roomCode}`).get();
   const room = snap.val();
-  if (!room) return;
+  if (!room || room.meta.phase !== 'ROLE_REVEAL') return;
+
   const players = Object.values(room.players || {});
   if (players.every(p => p.ready)) {
+    const updates = {
+      [`rooms/${state.roomCode}/meta/phase`]: 'MISSION_BRIEFING',
+      [`rooms/${state.roomCode}/meta/missionType`]: 'SHIELD'
+    };
+    Object.keys(room.players || {}).forEach(id => {
+      updates[`rooms/${state.roomCode}/players/${id}/missionBriefingReady`] = false;
+    });
+    await db.ref().update(updates);
+  }
+}
+
+// --- BRIEFING RELIQUIA PRIMA DELLA MISSIONE ---
+function renderMissionBriefingPhase(room) {
+  showScreen('screen-mission-briefing');
+  const me = room.players[state.playerId];
+  const mType = room.meta.missionType || getMissionTypeForRound(room.meta.round) || 'SHIELD';
+  const cfg = MISSION_BRIEFINGS[mType] || MISSION_BRIEFINGS.SHIELD;
+
+  $('briefingEyebrow').innerHTML = `ROUND <span class="round-num">${room.meta.round}</span> • ${escapeHtml(cfg.eyebrowSuffix)}`;
+  const imgEl = $('briefingRelicImg');
+  imgEl.src = cfg.img;
+  imgEl.alt = cfg.alt;
+  $('briefingStatement').textContent = cfg.statement;
+
+  const activeEntries = Object.entries(room.players || {}).filter(([, p]) => p.alive);
+  const readyCount = activeEntries.filter(([, p]) => !!p.missionBriefingReady).length;
+  $('briefingReadyCounter').textContent = `Pronti: ${readyCount}/${activeEntries.length}`;
+
+  const btn = $('briefingContinueBtn');
+  if (!me.alive) {
+    btn.disabled = true;
+    btn.textContent = 'Modalità Spettatore';
+  } else if (me.missionBriefingReady) {
+    btn.disabled = true;
+    btn.textContent = 'In attesa degli altri giocatori...';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Prosegui';
+  }
+}
+
+async function checkAllPlayersReadyForMissionStart() {
+  const snap = await db.ref(`rooms/${state.roomCode}`).get();
+  const room = snap.val();
+  if (!room || room.meta.phase !== 'MISSION_BRIEFING') return;
+
+  const activeEntries = Object.entries(room.players || {}).filter(([, p]) => p.alive);
+  if (activeEntries.length === 0) return;
+
+  const allReady = activeEntries.every(([, p]) => !!p.missionBriefingReady);
+  if (allReady) {
+    const mType = room.meta.missionType || getMissionTypeForRound(room.meta.round) || 'SHIELD';
     await db.ref(`rooms/${state.roomCode}/meta`).update({
       phase: 'MISSION',
-      missionType: 'SHIELD',
+      missionType: mType,
       missionEndsAt: Date.now() + MISSION_DURATION_MS
     });
   }
@@ -1855,19 +1944,19 @@ async function startNextRound() {
     [`rooms/${state.roomCode}/meta/firstNightBeforeVote`]: false,
     [`rooms/${state.roomCode}/meta/deckCursor`]: nextCursor,
     [`rooms/${state.roomCode}/meta/shieldWinnerId`]: null,
-    [`rooms/${state.roomCode}/meta/missionType`]: nextMissionType
+    [`rooms/${state.roomCode}/meta/missionType`]: nextMissionType,
+    [`rooms/${state.roomCode}/meta/missionEndsAt`]: null
   };
 
   Object.keys(room.players).forEach(id => {
     updates[`rooms/${state.roomCode}/players/${id}/missionScore`] = null;
+    updates[`rooms/${state.roomCode}/players/${id}/missionBriefingReady`] = false;
     updates[`rooms/${state.roomCode}/secrets/${id}/hasShield`] = false;
   });
 
   if (nextMissionType) {
-    updates[`rooms/${state.roomCode}/meta/missionEndsAt`] = Date.now() + MISSION_DURATION_MS;
-    updates[`rooms/${state.roomCode}/meta/phase`] = 'MISSION';
+    updates[`rooms/${state.roomCode}/meta/phase`] = 'MISSION_BRIEFING';
   } else {
-    updates[`rooms/${state.roomCode}/meta/missionEndsAt`] = null;
     updates[`rooms/${state.roomCode}/meta/phase`] = 'VOTING';
   }
 
@@ -1989,9 +2078,10 @@ async function resetToLobby() {
     updates[`rooms/${state.roomCode}/players/${id}/avatar`] = ANON_AVATAR;
     updates[`rooms/${state.roomCode}/players/${id}/alive`] = true;
     updates[`rooms/${state.roomCode}/players/${id}/ready`] = false;
+    updates[`rooms/${state.roomCode}/players/${id}/missionBriefingReady`] = false;
     updates[`rooms/${state.roomCode}/players/${id}/votedFor`] = null;
     updates[`rooms/${state.roomCode}/players/${id}/missionScore`] = null;
   });
 
   await db.ref().update(updates);
-                   }
+                                                                                     }
