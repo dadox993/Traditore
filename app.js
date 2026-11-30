@@ -17,6 +17,8 @@ const db = firebase.database();
 
 const MAX_PLAYERS = 15;
 const MISSION_DURATION_MS = 30000;
+const DAWN_STEP_DURATION_MS = 25000;
+
 const SHIELD_IMG = "shield_3d.jpg";
 const MONOCLE_IMG = "cannocchiale.jpg";
 const JUSTICIAR_IMG = "giustiziere.jpg";
@@ -43,12 +45,7 @@ const MISSION_BRIEFINGS = {
   }
 };
 
-const TRAITOR_PERSONA = {
-  avatar: "traditore.jpeg",
-  label: "TRADITORE"
-};
-
-const FAITHFUL_PERSONAS = [
+const MEDIEVAL_CHARACTERS = [
   { avatar: "re.jpeg", label: "Re" },
   { avatar: "regina.jpeg", label: "Regina" },
   { avatar: "prete.jpeg", label: "Prete" },
@@ -57,25 +54,46 @@ const FAITHFUL_PERSONAS = [
   { avatar: "giudice.jpeg", label: "Giudice" },
   { avatar: "meretrice.jpeg", label: "Meretrice" },
   { avatar: "maestra.jpeg", label: "Maestra" },
-  { avatar: "cavaliere.jpeg", label: "Cavaliere" }
+  { avatar: "cavaliere.jpeg", label: "Cavaliere" },
+  { avatar: "giullare.jpg", label: "Giullare" }
 ];
 
-const TRAITOR_SPY_CLUES = [
-  "Attraverso la lente vedi una candela accesa fino a tardi e una pergamena bruciata nel camino...",
-  "Il suo sguardo sfugge alle torce della sala: sembra nascondere un secondo fine.",
-  "Hai scorto un bagliore metallico sotto il mantello, ma l'ombra ha subito coperto la scena.",
-  "Sussurra nell'oscurità: i suoi passi non seguono quelli del resto del regno."
+const GAME_ITEMS = [
+  { id: "coltello", name: "Coltello", img: "coltello.jpg", isKnife: true },
+  { id: "sigillo_reale", name: "Sigillo reale", img: "sigillo_reale.jpg", isKnife: false },
+  { id: "clessidra", name: "Clessidra", img: "clessidra.jpg", isKnife: false },
+  { id: "anello_reale", name: "Anello reale", img: "anello_reale.jpg", isKnife: false },
+  { id: "chiave_oro", name: "Chiave d'oro", img: "chiave_oro.jpg", isKnife: false },
+  { id: "lanterna", name: "Lanterna", img: "lanterna.jpg", isKnife: false },
+  { id: "calice", name: "Calice", img: "calice.jpg", isKnife: false },
+  { id: "calamaio", name: "Calamaio", img: "calamaio.jpg", isKnife: false },
+  { id: "collana_di_perle", name: "Collana di perle", img: "collana_di_perle.jpg", isKnife: false },
+  { id: "stivali", name: "Stivali", img: "stivali.jpg", isKnife: false },
+  { id: "diamante", name: "Diamante", img: "diamante.jpg", isKnife: false },
+  { id: "monocolo_catena", name: "Monocolo con catena", img: "monocolo_catena.jpg", isKnife: false }
 ];
 
-const FAITHFUL_SPY_CLUES = [
-  "Attraverso la lente osservi un passo fermo e lo sguardo rivolto verso le mura del regno.",
-  "Le sue mani sono pulite alla luce delle torce, anche se la tensione della notte lo tradisce.",
-  "Sembra cercare risposte tra la folla, ignaro delle trame che si muovono alle sue spalle.",
-  "Non hai scorto alcuna lama nell'ombra: il suo animo appare limpido."
+const GROUP_QUIZ_QUESTIONS = [
+  "Chi tra i presenti si farebbe impiccare per una battuta detta male?",
+  "Chi tra i presenti accuserebbe qualcuno senza alcuna prova?",
+  "Chi tra i presenti si tradirebbe da solo scoppiando a ridere?",
+  "Chi tra i presenti farebbe il doppio gioco anche col proprio complice?",
+  "Chi tra i presenti sopravviverebbe più a lungo in un complotto di corte?",
+  "Chi tra i presenti si farebbe fregare per primo da un sorriso innocente?"
 ];
+
+const ACTION_LABELS = {
+  STEAL: "ha rubato un oggetto a un altro giocatore",
+  MIX: "ha mescolato gli oggetti di due giocatori a caso",
+  SWAP: "ha scambiato il proprio oggetto alla cieca",
+  SPY_ACTION: "ha spiato l'azione di un altro giocatore",
+  SPY_ITEM: "ha spiato l'oggetto in mano a un altro giocatore",
+  SPY_SELF: "ha spiato quale oggetto ha adesso in mano",
+  NONE: "non ha compiuto alcuna azione"
+};
 
 // =======================================================
-// 2. AUDIO NATIVO & VIBRAZIONE (Web Audio API + Vibration API)
+// 2. AUDIO NATIVO & VIBRAZIONE (INCLUSO CAMBIO PAGINA)
 // =======================================================
 let soundEnabled = true;
 let audioCtx = null;
@@ -85,10 +103,10 @@ function vibrateDevice(pattern = [120, 60, 220]) {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
     }
-  } catch (e) { /* Ignora se non supportato */ }
+  } catch (e) { /* Ignora */ }
 }
 
-function playTone(freq = 440, duration = 0.25, type = 'sine', peakGain = 0.12) {
+function playTone(freq = 440, duration = 0.22, type = 'sine', peakGain = 0.12) {
   if (!soundEnabled) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -104,6 +122,30 @@ function playTone(freq = 440, duration = 0.25, type = 'sine', peakGain = 0.12) {
     osc.start();
     osc.stop(audioCtx.currentTime + duration);
   } catch (e) { /* Ignora restrizioni autoplay */ }
+}
+
+function playPageChangeSound(phaseOrKey = '') {
+  if (!soundEnabled) return;
+  if (phaseOrKey === 'ROLE_REVEAL') {
+    playTone(220, 0.24, 'triangle', 0.13);
+    setTimeout(() => playTone(277.18, 0.34, 'sine', 0.12), 110);
+  } else if (phaseOrKey === 'MISSION_BRIEFING' || phaseOrKey === 'MISSION') {
+    playTone(587.33, 0.14, 'triangle', 0.12);
+    setTimeout(() => playTone(783.99, 0.22, 'sine', 0.12), 95);
+  } else if (phaseOrKey === 'NIGHT') {
+    playTone(146.83, 0.3, 'sawtooth', 0.11);
+    setTimeout(() => playTone(110, 0.4, 'triangle', 0.14), 130);
+  } else if (phaseOrKey === 'MORNING' || phaseOrKey === 'DAWN_ACTIONS') {
+    playTone(440, 0.16, 'sine', 0.12);
+    setTimeout(() => playTone(554.37, 0.18, 'sine', 0.12), 90);
+    setTimeout(() => playTone(659.25, 0.26, 'triangle', 0.11), 180);
+  } else if (phaseOrKey === 'VOTING') {
+    playTone(293.66, 0.18, 'triangle', 0.13);
+    setTimeout(() => playTone(440, 0.24, 'sine', 0.12), 100);
+  } else {
+    playTone(493.88, 0.16, 'sine', 0.11);
+    setTimeout(() => playTone(659.25, 0.2, 'sine', 0.1), 85);
+  }
 }
 
 function playCueSound(cueType) {
@@ -125,10 +167,9 @@ function playCueSound(cueType) {
 }
 
 // =======================================================
-// 3. MAZZO DI 200 MISSIONI UNICHE (BREVE, 1 RIGA)
+// 3. MAZZO DI 200 MISSIONI RELIQUIA
 // =======================================================
 const SHIELD_MISSIONS = [
-  // 1-50: CULTURA GENERALE
   { cat: "CULTURA", q: "Qual è la capitale del Giappone?", options: ["Tokyo", "Kyoto", "Osaka", "Seoul"], answer: 0 },
   { cat: "CULTURA", q: "Quanti colori ha l'arcobaleno?", options: ["7", "5", "6", "8"], answer: 0 },
   { cat: "CULTURA", q: "Qual è l'oceano più grande del mondo?", options: ["Pacifico", "Atlantico", "Indiano", "Artico"], answer: 0 },
@@ -179,8 +220,6 @@ const SHIELD_MISSIONS = [
   { cat: "CULTURA", q: "Qual è il punto cardinale opposto a Nord?", options: ["Sud", "Est", "Ovest", "Nord-Est"], answer: 0 },
   { cat: "CULTURA", q: "Quale città è chiamata la Serenissima?", options: ["Venezia", "Bologna", "Pisa", "Siena"], answer: 0 },
   { cat: "CULTURA", q: "Quale paese ha come capitale Oslo?", options: ["Norvegia", "Svezia", "Finlandia", "Danimarca"], answer: 0 },
-
-  // 51-100: MATEMATICA
   { cat: "MATEMATICA", q: "Quanto fa 12 × 12?", options: ["144", "124", "132", "148"], answer: 0 },
   { cat: "MATEMATICA", q: "Quanto fa 15 + 28?", options: ["43", "42", "45", "33"], answer: 0 },
   { cat: "MATEMATICA", q: "Quanto fa 100 - 37?", options: ["63", "73", "53", "67"], answer: 0 },
@@ -231,8 +270,6 @@ const SHIELD_MISSIONS = [
   { cat: "MATEMATICA", q: "Quanto fa 48 ÷ 6?", options: ["8", "6", "7", "9"], answer: 0 },
   { cat: "MATEMATICA", q: "Quanto fa 28 + 32?", options: ["60", "50", "70", "58"], answer: 0 },
   { cat: "MATEMATICA", q: "Quanto fa 11 × 7?", options: ["77", "67", "87", "70"], answer: 0 },
-
-  // 101-150: STORIA
   { cat: "STORIA", q: "In che anno cadde il Muro di Berlino?", options: ["1989", "1991", "1985", "1979"], answer: 0 },
   { cat: "STORIA", q: "Chi fu il primo re d'Italia unita?", options: ["Vittorio Emanuele II", "Umberto I", "Camillo Cavour", "Giuseppe Garibaldi"], answer: 0 },
   { cat: "STORIA", q: "In che anno l'uomo sbarcò sulla Luna?", options: ["1969", "1965", "1972", "1959"], answer: 0 },
@@ -283,8 +320,6 @@ const SHIELD_MISSIONS = [
   { cat: "STORIA", q: "Chi fu il celebre scienziato pisano padre del metodo scientifico?", options: ["Galileo Galilei", "Alessandro Volta", "Guglielmo Marconi", "Enrico Fermi"], answer: 0 },
   { cat: "STORIA", q: "Quale guerra oppose Atene e Sparta?", options: ["Guerra del Peloponneso", "Guerre Persiane", "Guerre Puniche", "Guerra di Troia"], answer: 0 },
   { cat: "STORIA", q: "In che anno l'euro entrò in circolazione come moneta?", options: ["2002", "1999", "2000", "2004"], answer: 0 },
-
-  // 151-200: SCIENZA
   { cat: "SCIENZA", q: "Qual è il simbolo chimico dell'acqua?", options: ["H₂O", "CO₂", "NaCl", "O₂"], answer: 0 },
   { cat: "SCIENZA", q: "Qual è il pianeta più vicino al Sole?", options: ["Mercurio", "Venere", "Marte", "Terra"], answer: 0 },
   { cat: "SCIENZA", q: "Qual è il gas più abbondante nell'aria terrestre?", options: ["Azoto", "Ossigeno", "Anidride carbonica", "Argo"], answer: 0 },
@@ -353,6 +388,10 @@ function getMissionTypeForRound(round) {
   return null;
 }
 
+function getItemById(itemId) {
+  return GAME_ITEMS.find(it => it.id === itemId) || GAME_ITEMS[1];
+}
+
 // =======================================================
 // 4. STATO LOCALE, CHAT NON LETTI & RICONNESSIONE
 // =======================================================
@@ -364,10 +403,17 @@ let state = {
   justiciarTargets: [],
   selectedMonocleTargetId: null,
   selectedNightTargetId: null,
+  selectedDawnTargetId: null,
+  localDawnResult: null,
+  localQuizSelectionId: null,
+  localQuizAnsweredKey: null,
   roleRevealedLocally: false,
   missionAnswered: false,
   missionTimerInterval: null,
+  dawnTimerInterval: null,
   assassinationTimeout: null,
+  lastPhaseRendered: null,
+  lastDawnStepRendered: null,
   lastReadChatTs: Number(localStorage.getItem('trd_chat_ts') || 0),
   lastMorningCueKey: null,
   lastAssassinationCueKey: null,
@@ -502,6 +548,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('createRoomBtn').addEventListener('click', createRoom);
   $('joinRoomBtn').addEventListener('click', joinRoom);
 
+  $('roomCodeInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      joinRoom();
+    }
+  });
+
   $('copyInviteBtn').addEventListener('click', () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
     if (navigator.share) {
@@ -607,6 +660,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('confirmNightKillBtn').addEventListener('click', submitNightAction);
   $('sendTraitorChatBtn').addEventListener('click', sendTraitorChat);
   $('nextRoundBtn').addEventListener('click', handleMorningContinue);
+  $('dawnPrimaryActionBtn').addEventListener('click', handleDawnActionButtonClick);
+  $('dawnConfirmQuizBtn')?.addEventListener('click', confirmDawnGroupQuiz);
+  $('forceNextDawnStepBtn').addEventListener('click', () => {
+    advanceDawnSequence(true);
+  });
   $('playAgainBtn').addEventListener('click', resetToLobby);
 
   if (state.roomCode && state.playerId) {
@@ -631,6 +689,7 @@ async function createRoom() {
       phase: 'LOBBY',
       round: 1,
       firstNightBeforeVote: true,
+      firstMurderDone: false,
       missionType: 'SHIELD',
       missionDeck: getShuffledMissionDeck(),
       deckCursor: 0,
@@ -642,6 +701,7 @@ async function createRoom() {
       justiciarUsed: false,
       exiledInfo: null,
       morningInfo: null,
+      dawnState: null,
       winner: null,
       winnerHeadline: null,
       winnerSummary: null
@@ -739,7 +799,9 @@ function clearSession() {
   if (state.roomRef) state.roomRef.off();
   if (state.secretRef) state.secretRef.off();
   clearInterval(state.missionTimerInterval);
+  clearInterval(state.dawnTimerInterval);
   state.missionTimerInterval = null;
+  state.dawnTimerInterval = null;
   hideAssassinationOverlay();
   localStorage.removeItem('trd_room');
   localStorage.removeItem('trd_pid');
@@ -750,6 +812,12 @@ function clearSession() {
   state.roleRevealedLocally = false;
   state.justiciarMode = false;
   state.justiciarTargets = [];
+  state.selectedDawnTargetId = null;
+  state.localDawnResult = null;
+  state.localQuizSelectionId = null;
+  state.localQuizAnsweredKey = null;
+  state.lastPhaseRendered = null;
+  state.lastDawnStepRendered = null;
   state.lastMorningCueKey = null;
   state.lastAssassinationCueKey = null;
   $('roomBadge').classList.add('hidden');
@@ -766,7 +834,7 @@ function leaveRoom() {
 }
 
 // =======================================================
-// 7. MOTORE DI RENDERING DELLE FASI
+// 7. MOTORE DI RENDERING DELLE FASI + AUDIO CAMBIO PAGINA
 // =======================================================
 function renderCurrentPhase() {
   const room = state.roomData;
@@ -776,9 +844,22 @@ function renderCurrentPhase() {
   const me = players[state.playerId];
   if (!me) return leaveRoom();
 
+  if (meta.phase !== state.lastPhaseRendered) {
+    if (state.lastPhaseRendered !== null) {
+      playPageChangeSound(meta.phase);
+    }
+    state.lastPhaseRendered = meta.phase;
+  }
+
   if (meta.phase !== 'MISSION') {
     clearInterval(state.missionTimerInterval);
     state.missionTimerInterval = null;
+  }
+
+  if (meta.phase !== 'DAWN_ACTIONS') {
+    clearInterval(state.dawnTimerInterval);
+    state.dawnTimerInterval = null;
+    state.lastDawnStepRendered = null;
   }
 
   if (meta.phase !== 'MORNING') {
@@ -823,6 +904,9 @@ function renderCurrentPhase() {
     case 'MORNING':
       renderMorningPhase(room, isHost);
       break;
+    case 'DAWN_ACTIONS':
+      renderDawnActionsPhase(room, isHost);
+      break;
     case 'GAME_OVER':
       renderGameOverPhase(room, isHost);
       break;
@@ -830,11 +914,21 @@ function renderCurrentPhase() {
 }
 
 // --- LOBBY (FINO A 15 GIOCATORI) ---
+function getTraitorCountForPlayers(total) {
+  if (total <= 6) return 1;
+  if (total <= 11) return 2;
+  return 3;
+}
+
 function renderLobby(room, isHost) {
   showScreen('screen-lobby');
   state.roleRevealedLocally = false;
   state.justiciarMode = false;
   state.justiciarTargets = [];
+  state.selectedDawnTargetId = null;
+  state.localDawnResult = null;
+  state.localQuizSelectionId = null;
+  state.localQuizAnsweredKey = null;
   state.lastMorningCueKey = null;
   state.lastAssassinationCueKey = null;
   $('lobbyCodeDisplay').textContent = state.roomCode;
@@ -843,16 +937,17 @@ function renderLobby(room, isHost) {
   const count = entries.length;
   $('playerCount').textContent = count;
 
+  const tCount = getTraitorCountForPlayers(count);
   if (count < 3) {
     $('rolePreviewBadge').textContent = 'Min. 3 giocatori';
   } else if (count <= 4) {
-    $('rolePreviewBadge').textContent = '1 Traditore (Modalità Blitz)';
-  } else if (count <= 7) {
+    $('rolePreviewBadge').textContent = '1 Traditore (Notte Blitz)';
+  } else if (count <= 6) {
     $('rolePreviewBadge').textContent = '1 Traditore vs Fedeli';
   } else if (count <= 11) {
-    $('rolePreviewBadge').textContent = '2 Traditori (Modalità Complotto)';
+    $('rolePreviewBadge').textContent = `${tCount} Traditori (Complotto)`;
   } else {
-    $('rolePreviewBadge').textContent = '3 Traditori (Gran Consiglio)';
+    $('rolePreviewBadge').textContent = `${tCount} Traditori (Gran Consiglio)`;
   }
 
   const list = $('lobbyPlayerList');
@@ -882,42 +977,56 @@ function renderLobby(room, isHost) {
   }
 }
 
-// --- ASSEGNAZIONE CASUALE RUOLI + AVATAR DEDICATO (HOST) ---
+// --- ASSEGNAZIONE RUOLI, PERSONAGGI MEDIEVALI & 12 OGGETTI ---
 async function startGame() {
   const players = state.roomData.players || {};
   const ids = Object.keys(players);
   if (ids.length < 3) return;
 
-  const shuffled = [...ids].sort(() => Math.random() - 0.5);
-  let traitorCount = 1;
-  if (ids.length >= 12) traitorCount = 3;
-  else if (ids.length >= 8) traitorCount = 2;
+  const shuffledIds = [...ids].sort(() => Math.random() - 0.5);
+  const traitorCount = getTraitorCountForPlayers(ids.length);
+  const traitorIds = shuffledIds.slice(0, traitorCount);
 
-  const traitorIds = shuffled.slice(0, traitorCount);
-
-  const faithfulPool = [...FAITHFUL_PERSONAS].sort(() => Math.random() - 0.5);
-  let faithfulCursor = 0;
+  const charPool = [...MEDIEVAL_CHARACTERS].sort(() => Math.random() - 0.5);
+  const nonKnifeItems = GAME_ITEMS.filter(it => !it.isKnife).sort(() => Math.random() - 0.5);
+  const knifeItem = GAME_ITEMS.find(it => it.isKnife);
 
   const updates = {};
-  ids.forEach(id => {
+  let nonKnifeCursor = 0;
+
+  ids.forEach((id, idx) => {
     const isTraitor = traitorIds.includes(id);
     const allies = isTraitor ? traitorIds.filter(tid => tid !== id).map(tid => players[tid].name) : [];
+    const persona = charPool[idx % charPool.length];
 
-    let persona;
+    let assignedItem;
+    let coverItem = null;
+
     if (isTraitor) {
-      persona = TRAITOR_PERSONA;
+      assignedItem = knifeItem;
+      const randomCover = nonKnifeItems[Math.floor(Math.random() * nonKnifeItems.length)];
+      coverItem = {
+        id: randomCover.id,
+        name: randomCover.name,
+        img: randomCover.img
+      };
     } else {
-      persona = faithfulPool[faithfulCursor % faithfulPool.length];
-      faithfulCursor++;
+      assignedItem = nonKnifeItems[nonKnifeCursor % nonKnifeItems.length];
+      nonKnifeCursor++;
     }
 
     updates[`rooms/${state.roomCode}/secrets/${id}`] = {
       role: isTraitor ? 'TRAITOR' : 'FAITHFUL',
       personaAvatar: persona.avatar,
       personaLabel: persona.label,
+      initialItemId: assignedItem.id,
+      currentItemId: assignedItem.id,
+      itemHiddenFromOwner: false,
+      coverItem,
       hasShield: false,
       allies
     };
+
     updates[`rooms/${state.roomCode}/players/${id}/avatar`] = ANON_AVATAR;
     updates[`rooms/${state.roomCode}/players/${id}/alive`] = true;
     updates[`rooms/${state.roomCode}/players/${id}/ready`] = false;
@@ -929,6 +1038,7 @@ async function startGame() {
   updates[`rooms/${state.roomCode}/meta/phase`] = 'ROLE_REVEAL';
   updates[`rooms/${state.roomCode}/meta/round`] = 1;
   updates[`rooms/${state.roomCode}/meta/firstNightBeforeVote`] = true;
+  updates[`rooms/${state.roomCode}/meta/firstMurderDone`] = false;
   updates[`rooms/${state.roomCode}/meta/missionType`] = 'SHIELD';
   updates[`rooms/${state.roomCode}/meta/missionDeck`] = getShuffledMissionDeck();
   updates[`rooms/${state.roomCode}/meta/deckCursor`] = 0;
@@ -938,16 +1048,17 @@ async function startGame() {
   updates[`rooms/${state.roomCode}/meta/monocleResult`] = null;
   updates[`rooms/${state.roomCode}/meta/justiciarWinnerId`] = null;
   updates[`rooms/${state.roomCode}/meta/justiciarUsed`] = false;
+  updates[`rooms/${state.roomCode}/meta/dawnState`] = null;
   updates[`rooms/${state.roomCode}/meta/winnerHeadline`] = null;
   updates[`rooms/${state.roomCode}/meta/winnerSummary`] = null;
   updates[`rooms/${state.roomCode}/generalChat`] = null;
   updates[`rooms/${state.roomCode}/chronicle`] = null;
 
   await db.ref().update(updates);
-  await appendChronicleEvent(1, 'La partita ha avuto inizio: i ruoli segreti sono stati assegnati.');
+  await appendChronicleEvent(1, 'La partita è iniziata: ogni abitante ha ricevuto un volto medievale e un oggetto segreto.');
 }
 
-// --- RIVELAZIONE RUOLO & AVATAR ---
+// --- RIVELAZIONE RUOLO, OGGETTO INIZIALE & COPERTURA ---
 function renderRolePhase(room) {
   showScreen('screen-role');
   const players = Object.values(room.players || {});
@@ -969,8 +1080,8 @@ function renderRolePhase(room) {
 function renderRoleCard() {
   if (!state.mySecret) return;
   const isTraitor = state.mySecret.role === 'TRAITOR';
-  const avatar = state.mySecret.personaAvatar || (isTraitor ? TRAITOR_PERSONA.avatar : 're.jpeg');
-  const personaLabel = state.mySecret.personaLabel || (isTraitor ? TRAITOR_PERSONA.label : 'Re');
+  const avatar = state.mySecret.personaAvatar || "giullare.jpg";
+  const personaLabel = state.mySecret.personaLabel || "Giullare";
 
   const card = $('secretRoleCard');
   card.querySelector('.secret-card-front').classList.add('hidden');
@@ -981,10 +1092,26 @@ function renderRoleCard() {
 
   card.className = `secret-card ${isTraitor ? 'revealed-traitor' : 'revealed-faithful'}`;
   $('roleBadgeType').textContent = isTraitor ? 'TRADITORE' : 'FEDELE';
-  $('roleTitle').textContent = isTraitor ? 'SEI UN TRADITORE' : 'SEI UN FEDELE';
+  $('roleTitle').textContent = isTraitor ? 'SEI UN TRADITORE' : `SEI ${personaLabel.toUpperCase()}`;
   $('roleDescription').textContent = isTraitor
-    ? 'Inganna il gruppo alla Tavola Rotonda ed elimina i Fedeli durante la notte senza farti scoprire.'
-    : 'Vinci le reliquie uniche nelle missioni, osserva i comportamenti ed esilia i Traditori.';
+    ? 'Inganna la corte, colpisci nella notte e usa la tua copertura per confondere le indagini.'
+    : 'Osserva gli scambi all\'alba, sfrutta le spie e smaschera chi stringe il Coltello.';
+
+  const item = getItemById(state.mySecret.currentItemId || state.mySecret.initialItemId);
+  setContainerAvatar($('initialItemImgBox'), item.img, item.name);
+  $('initialItemName').textContent = item.name;
+  $('initialItemNote').textContent = isTraitor
+    ? 'Inizi con il Coltello: solo le spie potranno scoprire i nuovi oggetti dopo gli scambi.'
+    : 'Oggetto assegnato all\'inizio: se cambierà durante gli scambi non vedrai il nuovo oggetto finché non ti spieranno.';
+
+  const coverBox = $('coverItemBox');
+  if (isTraitor && state.mySecret.coverItem) {
+    setContainerAvatar($('coverItemImgBox'), state.mySecret.coverItem.img, state.mySecret.coverItem.name);
+    $('coverItemName').textContent = state.mySecret.coverItem.name;
+    coverBox.classList.remove('hidden');
+  } else {
+    coverBox.classList.add('hidden');
+  }
 
   const allyBox = $('fellowTraitorBox');
   if (isTraitor && state.mySecret.allies && state.mySecret.allies.length > 0) {
@@ -1314,8 +1441,9 @@ async function useMonoclePower() {
   const targetPlayer = room.players[targetId];
   const targetSecret = room.secrets?.[targetId];
   const isTraitor = targetSecret?.role === 'TRAITOR';
-  const pool = isTraitor ? TRAITOR_SPY_CLUES : FAITHFUL_SPY_CLUES;
-  const clue = pool[Math.floor(Math.random() * pool.length)];
+  const clue = isTraitor
+    ? "Attraverso la lente noti un'ombra inquieta e tracce che portano verso i Traditori..."
+    : "Attraverso la lente osservi un passo fermo e un comportamento coerente con i Fedeli.";
 
   playTone(640, 0.3, 'triangle');
   await db.ref(`rooms/${state.roomCode}/meta/monocleResult`).set({
@@ -1840,6 +1968,8 @@ async function submitNightAction() {
   };
 
   let chronicleText = '';
+  const shouldTriggerDawnActions = !room.meta.firstMurderDone;
+  updates[`rooms/${state.roomCode}/meta/firstMurderDone`] = true;
 
   if (isBlitzFirstNight) {
     updates[`rooms/${state.roomCode}/meta/morningInfo`] = {
@@ -1871,6 +2001,7 @@ async function submitNightAction() {
     chronicleText = `${targetPlayer.name} è stato assassinato nella notte.`;
   }
 
+  updates[`rooms/${state.roomCode}/meta/triggerDawnAfterMorning`] = shouldTriggerDawnActions;
   updates[`rooms/${state.roomCode}/meta/phase`] = 'MORNING';
   await db.ref().update(updates);
   await appendChronicleEvent(room.meta.round, chronicleText);
@@ -1906,21 +2037,571 @@ function renderMorningPhase(room, isHost) {
     badge.classList.add('hidden');
   }
 
+  const willGoToDawnActions = !!room.meta.triggerDawnAfterMorning;
   const isFirstNightBeforeVote = room.meta.round === 1 && !!room.meta.firstNightBeforeVote;
+
   if ($('nextRoundBtn')) {
-    $('nextRoundBtn').textContent = isFirstNightBeforeVote
-      ? 'Apri la Tavola Rotonda'
-      : 'Inizia Nuovo Round';
+    if (willGoToDawnActions) {
+      $('nextRoundBtn').textContent = 'Avvia Azioni dell\'Alba';
+    } else if (isFirstNightBeforeVote) {
+      $('nextRoundBtn').textContent = 'Apri la Tavola Rotonda';
+    } else {
+      $('nextRoundBtn').textContent = 'Inizia Nuovo Round';
+    }
   }
 
   $('hostMorningNext').classList.toggle('hidden', !isHost);
   $('guestMorningWait').classList.toggle('hidden', isHost);
 }
 
+// =======================================================
+// 8. AZIONI DELL'ALBA (1 GIOCATORE PER AZIONE + QUIZ + SPIE)
+// =======================================================
+async function launchDawnActionsSequence(room) {
+  const aliveIds = Object.entries(room.players || {})
+    .filter(([, p]) => p.alive)
+    .map(([id]) => id)
+    .sort(() => Math.random() - 0.5);
+
+  const steps = [];
+  const actionTypes = ['STEAL', 'MIX', 'SWAP'];
+  let idx = 0;
+
+  while (idx < aliveIds.length && idx < actionTypes.length) {
+    steps.push({
+      stepIndex: steps.length,
+      actorId: aliveIds[idx],
+      type: actionTypes[idx],
+      completed: false
+    });
+    idx++;
+  }
+
+  const spyKinds = ['SPY_ACTION', 'SPY_ITEM', 'SPY_SELF'];
+  let spyCursor = 0;
+  while (idx < aliveIds.length) {
+    steps.push({
+      stepIndex: steps.length,
+      actorId: aliveIds[idx],
+      type: spyKinds[spyCursor % spyKinds.length],
+      completed: false
+    });
+    spyCursor++;
+    idx++;
+  }
+
+  const updates = {
+    [`rooms/${state.roomCode}/meta/triggerDawnAfterMorning`]: false,
+    [`rooms/${state.roomCode}/meta/phase`]: steps.length > 0 ? 'DAWN_ACTIONS' : 'VOTING'
+  };
+
+  if (steps.length > 0) {
+    updates[`rooms/${state.roomCode}/meta/dawnState`] = {
+      currentStep: 0,
+      steps,
+      stepEndsAt: Date.now() + DAWN_STEP_DURATION_MS,
+      playerActions: {},
+      quizConfirmed: {}
+    };
+  }
+
+  await db.ref().update(updates);
+  await appendChronicleEvent(room.meta.round, "All'alba iniziano le azioni segrete e gli scambi tra gli abitanti.");
+}
+
+function renderDawnActionsPhase(room, isHost) {
+  showScreen('screen-dawn-actions');
+  const dawn = room.meta.dawnState;
+  if (!dawn || !Array.isArray(dawn.steps) || dawn.steps.length === 0) {
+    if (isHost) db.ref(`rooms/${state.roomCode}/meta/phase`).set('VOTING');
+    return;
+  }
+
+  const step = dawn.steps[dawn.currentStep];
+  if (!step) {
+    if (isHost) finishDawnActionsSequence(room);
+    return;
+  }
+
+  const stepKey = `${dawn.currentStep}_${step.actorId}_${step.type}`;
+  if (state.lastDawnStepRendered !== stepKey) {
+    state.lastDawnStepRendered = stepKey;
+    state.selectedDawnTargetId = null;
+    state.localDawnResult = null;
+    state.localQuizSelectionId = null;
+    state.localQuizAnsweredKey = null;
+    playPageChangeSound('DAWN_ACTIONS');
+  }
+
+  $('dawnStepEyebrow').textContent = `ALBA • TURNO ${dawn.currentStep + 1} DI ${dawn.steps.length}`;
+  $('hostDawnForceBox').classList.toggle('hidden', !isHost);
+
+  const isMyTurn = step.actorId === state.playerId && !!room.players[state.playerId]?.alive;
+
+  if (isMyTurn) {
+    $('dawnActiveActorView').classList.remove('hidden');
+    $('dawnGroupQuizView').classList.add('hidden');
+    renderDawnActorTurn(room, step);
+  } else {
+    $('dawnActiveActorView').classList.add('hidden');
+    $('dawnGroupQuizView').classList.remove('hidden');
+    renderDawnGroupQuiz(room, dawn, step, stepKey);
+  }
+
+  if (isHost) {
+    checkDawnStepAutoAdvance(room, dawn, step);
+  }
+
+  startDawnCountdown(dawn.stepEndsAt, isHost);
+}
+
+async function checkDawnStepAutoAdvance(room, dawn, step) {
+  if (!step || !dawn) return;
+  const aliveIds = Object.entries(room.players || {})
+    .filter(([, p]) => p.alive)
+    .map(([id]) => id);
+
+  if (aliveIds.length === 0) return;
+
+  const actorDone = !!step.completed || !aliveIds.includes(step.actorId);
+  const quizMap = dawn.quizConfirmed || {};
+  const nonActorAliveIds = aliveIds.filter(id => id !== step.actorId);
+  const allQuizzesDone = nonActorAliveIds.every(id => !!quizMap[id]);
+
+  if (actorDone && allQuizzesDone) {
+    await advanceDawnSequence(true);
+  }
+}
+
+function renderDawnActorTurn(room, step) {
+  const grid = $('dawnTargetGrid');
+  const resultCard = $('dawnResultCard');
+  const btn = $('dawnPrimaryActionBtn');
+
+  if (state.localDawnResult) {
+    grid.innerHTML = '';
+    grid.classList.add('hidden');
+    resultCard.classList.remove('hidden');
+    setContainerAvatar($('dawnResultIconBox'), state.localDawnResult.icon, state.localDawnResult.title);
+    $('dawnResultTitle').textContent = state.localDawnResult.title;
+    $('dawnResultDesc').textContent = state.localDawnResult.desc;
+    btn.disabled = false;
+    btn.textContent = 'Conferma e Prosegui';
+    return;
+  }
+
+  resultCard.classList.add('hidden');
+  grid.classList.remove('hidden');
+  grid.innerHTML = '';
+
+  if (step.type === 'STEAL') {
+    $('dawnStepTitle').textContent = 'Furto nell\'Ombra';
+    $('dawnActorBadge').textContent = '🤏';
+    $('dawnActorHeadline').textContent = 'Ruba un oggetto a qualcuno';
+    $('dawnActorInstruction').textContent = 'Scegli un giocatore vivo: ruberai il suo oggetto, ma NON vedrai quale oggetto hai preso.';
+
+    Object.entries(room.players || {}).forEach(([id, p]) => {
+      if (!p.alive || id === state.playerId) return;
+      const card = document.createElement('div');
+      card.className = `vote-card ${state.selectedDawnTargetId === id ? 'selected' : ''}`;
+      card.innerHTML = `
+        <span class="vote-card-avatar">${renderAvatarHtml(ANON_AVATAR, p.name)}</span>
+        <span class="v-name">${escapeHtml(p.name)}</span>
+      `;
+      card.onclick = () => {
+        state.selectedDawnTargetId = id;
+        playTone(460, 0.12);
+        renderDawnActorTurn(room, step);
+      };
+      grid.appendChild(card);
+    });
+
+    btn.disabled = !state.selectedDawnTargetId;
+    btn.textContent = 'Ruba Oggetto e Conferma';
+  } else if (step.type === 'MIX') {
+    $('dawnStepTitle').textContent = 'Mescolamento Cieco';
+    $('dawnActorBadge').textContent = '🔀';
+    $('dawnActorHeadline').textContent = 'Mescola 2 oggetti a caso';
+    $('dawnActorInstruction').textContent = 'Il sistema mescolerà 2 oggetti tra giocatori vivi a caso, senza mostrarti né nomi né oggetti.';
+    grid.classList.add('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Mescola 2 Oggetti e Conferma';
+  } else if (step.type === 'SWAP') {
+    $('dawnStepTitle').textContent = 'Scambio alla Cieca';
+    $('dawnActorBadge').textContent = '🔄';
+    $('dawnActorHeadline').textContent = 'Scambia il tuo oggetto a caso';
+    $('dawnActorInstruction').textContent = 'Scambierai il tuo oggetto con un giocatore vivo casuale: non vedrai il nuovo oggetto che ti arriva in mano.';
+    grid.classList.add('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Scambia alla Cieca e Conferma';
+  } else if (step.type === 'SPY_ACTION') {
+    $('dawnStepTitle').textContent = 'Spia • Lente sulle Azioni';
+    $('dawnActorBadge').textContent = '🔍';
+    $('dawnActorHeadline').textContent = 'Scopri che azione ha fatto un giocatore';
+    $('dawnActorInstruction').textContent = 'Usa la lente una sola volta su un giocatore vivo: scoprirai che tipo di azione ha commesso.';
+
+    Object.entries(room.players || {}).forEach(([id, p]) => {
+      if (!p.alive || id === state.playerId) return;
+      const card = document.createElement('div');
+      card.className = `vote-card ${state.selectedDawnTargetId === id ? 'selected' : ''}`;
+      card.innerHTML = `
+        <span class="vote-card-avatar">${renderAvatarHtml(ANON_AVATAR, p.name)}</span>
+        <span class="v-name">${escapeHtml(p.name)}</span>
+      `;
+      card.onclick = () => {
+        state.selectedDawnTargetId = id;
+        playTone(540, 0.12);
+        renderDawnActorTurn(room, step);
+      };
+      grid.appendChild(card);
+    });
+
+    btn.disabled = !state.selectedDawnTargetId;
+    btn.textContent = 'Guarda con la Lente e Conferma';
+  } else if (step.type === 'SPY_ITEM') {
+    $('dawnStepTitle').textContent = 'Spia • Lente sugli Oggetti';
+    $('dawnActorBadge').textContent = '👁️';
+    $('dawnActorHeadline').textContent = 'Scopri che oggetto ha in mano un giocatore';
+    $('dawnActorInstruction').textContent = 'Usa la lente una sola volta: scoprirai quale oggetto stringe adesso il giocatore scelto.';
+
+    Object.entries(room.players || {}).forEach(([id, p]) => {
+      if (!p.alive || id === state.playerId) return;
+      const card = document.createElement('div');
+      card.className = `vote-card ${state.selectedDawnTargetId === id ? 'selected' : ''}`;
+      card.innerHTML = `
+        <span class="vote-card-avatar">${renderAvatarHtml(ANON_AVATAR, p.name)}</span>
+        <span class="v-name">${escapeHtml(p.name)}</span>
+      `;
+      card.onclick = () => {
+        state.selectedDawnTargetId = id;
+        playTone(540, 0.12);
+        renderDawnActorTurn(room, step);
+      };
+      grid.appendChild(card);
+    });
+
+    btn.disabled = !state.selectedDawnTargetId;
+    btn.textContent = 'Rivela Oggetto e Conferma';
+  } else if (step.type === 'SPY_SELF') {
+    $('dawnStepTitle').textContent = 'Spia • Il Tuo Oggetto Attuale';
+    $('dawnActorBadge').textContent = '🪞';
+    $('dawnActorHeadline').textContent = 'Scopri che oggetto hai adesso in mano';
+    $('dawnActorInstruction').textContent = 'La lente rivelerà a te stesso quale oggetto stringi adesso in mano.';
+    grid.classList.add('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Scopri Cosa Hai in Mano e Conferma';
+  }
+}
+
+async function handleDawnActionButtonClick() {
+  if (state.localDawnResult) {
+    state.localDawnResult = null;
+    const snap = await db.ref(`rooms/${state.roomCode}`).get();
+    const room = snap.val();
+    if (room?.meta?.dawnState) {
+      await checkDawnStepAutoAdvance(room, room.meta.dawnState, room.meta.dawnState.steps[room.meta.dawnState.currentStep]);
+    }
+    return;
+  }
+
+  const snap = await db.ref(`rooms/${state.roomCode}`).get();
+  const room = snap.val();
+  if (!room || room.meta.phase !== 'DAWN_ACTIONS') return;
+
+  const dawn = room.meta.dawnState;
+  const step = dawn?.steps?.[dawn.currentStep];
+  if (!step || step.actorId !== state.playerId || step.completed) return;
+
+  const updates = {
+    [`rooms/${state.roomCode}/meta/dawnState/steps/${dawn.currentStep}/completed`]: true,
+    [`rooms/${state.roomCode}/meta/dawnState/playerActions/${state.playerId}`]: step.type
+  };
+
+  if (step.type === 'STEAL') {
+    const targetId = state.selectedDawnTargetId;
+    if (!targetId) return;
+    const mySecret = room.secrets?.[state.playerId] || {};
+    const targetSecret = room.secrets?.[targetId] || {};
+    const myItem = mySecret.currentItemId || mySecret.initialItemId;
+    const targetItem = targetSecret.currentItemId || targetSecret.initialItemId;
+
+    updates[`rooms/${state.roomCode}/secrets/${state.playerId}/currentItemId`] = targetItem;
+    updates[`rooms/${state.roomCode}/secrets/${state.playerId}/itemHiddenFromOwner`] = true;
+    updates[`rooms/${state.roomCode}/secrets/${targetId}/currentItemId`] = myItem;
+    updates[`rooms/${state.roomCode}/secrets/${targetId}/itemHiddenFromOwner`] = true;
+
+    playTone(520, 0.25, 'triangle');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: '🤏',
+      title: 'Furto eseguito!',
+      desc: `Hai preso l'oggetto di ${room.players[targetId]?.name}, ma non vedrai quale oggetto hai ricevuto.`
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+    return;
+  }
+
+  if (step.type === 'MIX') {
+    const aliveIds = Object.entries(room.players || {}).filter(([, p]) => p.alive).map(([id]) => id);
+    if (aliveIds.length >= 2) {
+      const shuffled = [...aliveIds].sort(() => Math.random() - 0.5);
+      const aId = shuffled[0];
+      const bId = shuffled[1];
+      const itemA = room.secrets?.[aId]?.currentItemId || room.secrets?.[aId]?.initialItemId;
+      const itemB = room.secrets?.[bId]?.currentItemId || room.secrets?.[bId]?.initialItemId;
+
+      updates[`rooms/${state.roomCode}/secrets/${aId}/currentItemId`] = itemB;
+      updates[`rooms/${state.roomCode}/secrets/${aId}/itemHiddenFromOwner`] = true;
+      updates[`rooms/${state.roomCode}/secrets/${bId}/currentItemId`] = itemA;
+      updates[`rooms/${state.roomCode}/secrets/${bId}/itemHiddenFromOwner`] = true;
+    }
+
+    playTone(520, 0.25, 'triangle');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: '🔀',
+      title: 'Oggetti mescolati',
+      desc: 'Hai mescolato 2 oggetti tra giocatori vivi a caso, senza vedere né chi è coinvolto né quali oggetti sono passati.'
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+    return;
+  }
+
+  if (step.type === 'SWAP') {
+    const otherAlive = Object.entries(room.players || {})
+      .filter(([id, p]) => p.alive && id !== state.playerId)
+      .map(([id]) => id);
+
+    if (otherAlive.length > 0) {
+      const partnerId = otherAlive[Math.floor(Math.random() * otherAlive.length)];
+      const myItem = room.secrets?.[state.playerId]?.currentItemId || room.secrets?.[state.playerId]?.initialItemId;
+      const partnerItem = room.secrets?.[partnerId]?.currentItemId || room.secrets?.[partnerId]?.initialItemId;
+
+      updates[`rooms/${state.roomCode}/secrets/${state.playerId}/currentItemId`] = partnerItem;
+      updates[`rooms/${state.roomCode}/secrets/${state.playerId}/itemHiddenFromOwner`] = true;
+      updates[`rooms/${state.roomCode}/secrets/${partnerId}/currentItemId`] = myItem;
+      updates[`rooms/${state.roomCode}/secrets/${partnerId}/itemHiddenFromOwner`] = true;
+    }
+
+    playTone(520, 0.25, 'triangle');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: '🔄',
+      title: 'Scambio alla cieca completato',
+      desc: 'Hai scambiato il tuo oggetto con un giocatore casuale: non vedrai il nuovo oggetto che ti è arrivato.'
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+    return;
+  }
+
+  if (step.type === 'SPY_ACTION') {
+    const targetId = state.selectedDawnTargetId;
+    if (!targetId) return;
+    const targetName = room.players[targetId]?.name || 'Giocatore';
+    const targetAction = dawn.playerActions?.[targetId] || 'NONE';
+    const actionDesc = ACTION_LABELS[targetAction] || ACTION_LABELS.NONE;
+
+    playTone(620, 0.25, 'sine');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: '🔍',
+      title: `Spia su ${targetName}`,
+      desc: `${targetName} ${actionDesc}.`
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+    return;
+  }
+
+  if (step.type === 'SPY_ITEM') {
+    const targetId = state.selectedDawnTargetId;
+    if (!targetId) return;
+    const targetName = room.players[targetId]?.name || 'Giocatore';
+    const targetSecret = room.secrets?.[targetId] || {};
+    const item = getItemById(targetSecret.currentItemId || targetSecret.initialItemId);
+
+    playTone(620, 0.25, 'sine');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: item.img,
+      title: `${targetName} ha in mano: ${item.name}`,
+      desc: `Hai scoperto tramite la lente che ${targetName} stringe adesso "${item.name}".`
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+    return;
+  }
+
+  if (step.type === 'SPY_SELF') {
+    const mySecret = room.secrets?.[state.playerId] || {};
+    const item = getItemById(mySecret.currentItemId || mySecret.initialItemId);
+
+    playTone(620, 0.25, 'sine');
+    await db.ref().update(updates);
+    state.localDawnResult = {
+      icon: item.img,
+      title: `Adesso hai in mano: ${item.name}`,
+      desc: `La lente rivela a te stesso che in questo momento possiedi "${item.name}".`
+    };
+    renderDawnActionsPhase(state.roomData, room.meta.hostId === state.playerId);
+  }
+}
+
+function renderDawnGroupQuiz(room, dawn, step, stepKey) {
+  const qText = GROUP_QUIZ_QUESTIONS[dawn.currentStep % GROUP_QUIZ_QUESTIONS.length];
+  $('dawnQuizQuestion').textContent = qText;
+
+  const alreadyConfirmedRemote = !!dawn.quizConfirmed?.[state.playerId];
+  const answeredThisStep = alreadyConfirmedRemote || (state.localQuizAnsweredKey === stepKey);
+
+  const grid = $('dawnQuizGrid');
+  grid.innerHTML = '';
+
+  Object.entries(room.players || {}).forEach(([id, p]) => {
+    if (!p.alive) return;
+    const isPicked = state.localQuizSelectionId === id;
+    const card = document.createElement('div');
+    card.className = `vote-card ${isPicked ? 'selected' : ''}`;
+    card.innerHTML = `
+      <span class="vote-card-avatar">${renderAvatarHtml(ANON_AVATAR, p.name)}</span>
+      <span class="v-name">${escapeHtml(p.name)}</span>
+    `;
+    card.onclick = () => {
+      if (answeredThisStep) return;
+      state.localQuizSelectionId = id;
+      playTone(510, 0.1);
+      renderDawnGroupQuiz(room, dawn, step, stepKey);
+    };
+    grid.appendChild(card);
+  });
+
+  const confirmBtn = $('dawnConfirmQuizBtn');
+  if (confirmBtn) {
+    if (answeredThisStep) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Confermato ✓ — In attesa degli altri...';
+    } else {
+      confirmBtn.disabled = !state.localQuizSelectionId;
+      confirmBtn.textContent = 'Conferma';
+    }
+  }
+
+  if (answeredThisStep) {
+    $('dawnQuizFeedback').textContent = 'Risposta confermata! Appena tutti finiscono si passa avanti.';
+    $('dawnQuizFeedback').classList.remove('hidden');
+  } else {
+    $('dawnQuizFeedback').classList.add('hidden');
+  }
+}
+
+async function confirmDawnGroupQuiz() {
+  if (!state.localQuizSelectionId || !state.roomCode || !state.playerId) return;
+  const snap = await db.ref(`rooms/${state.roomCode}`).get();
+  const room = snap.val();
+  if (!room || room.meta.phase !== 'DAWN_ACTIONS') return;
+
+  const dawn = room.meta.dawnState;
+  const step = dawn?.steps?.[dawn.currentStep];
+  if (!step) return;
+
+  const stepKey = `${dawn.currentStep}_${step.actorId}_${step.type}`;
+  state.localQuizAnsweredKey = stepKey;
+  playTone(560, 0.14, 'triangle');
+
+  await db.ref(`rooms/${state.roomCode}/meta/dawnState/quizConfirmed/${state.playerId}`).set(state.localQuizSelectionId);
+
+  const updatedSnap = await db.ref(`rooms/${state.roomCode}`).get();
+  const updatedRoom = updatedSnap.val();
+  if (updatedRoom?.meta?.hostId === state.playerId && updatedRoom?.meta?.dawnState) {
+    await checkDawnStepAutoAdvance(
+      updatedRoom,
+      updatedRoom.meta.dawnState,
+      updatedRoom.meta.dawnState.steps[updatedRoom.meta.dawnState.currentStep]
+    );
+  }
+}
+
+function startDawnCountdown(endsAt, isHost) {
+  clearInterval(state.dawnTimerInterval);
+  const targetEnd = endsAt || (Date.now() + DAWN_STEP_DURATION_MS);
+
+  const updateTick = () => {
+    const remainingMs = Math.max(0, targetEnd - Date.now());
+    const secondsLeft = Math.ceil(remainingMs / 1000);
+    const pct = Math.max(0, Math.min(100, (remainingMs / DAWN_STEP_DURATION_MS) * 100));
+
+    const badge = $('dawnTimerText');
+    const fill = $('dawnTimerFill');
+    if (badge) {
+      badge.textContent = `${secondsLeft}s`;
+      badge.classList.toggle('urgent', secondsLeft <= 5);
+    }
+    if (fill) {
+      fill.style.width = `${pct}%`;
+      fill.classList.toggle('urgent', secondsLeft <= 5);
+    }
+
+    if (remainingMs <= 0) {
+      clearInterval(state.dawnTimerInterval);
+      state.dawnTimerInterval = null;
+      if (isHost) {
+        advanceDawnSequence(true);
+      }
+    }
+  };
+
+  updateTick();
+  state.dawnTimerInterval = setInterval(updateTick, 200);
+}
+
+async function advanceDawnSequence(force = false) {
+  clearInterval(state.dawnTimerInterval);
+  state.dawnTimerInterval = null;
+
+  const snap = await db.ref(`rooms/${state.roomCode}`).get();
+  const room = snap.val();
+  if (!room || room.meta.phase !== 'DAWN_ACTIONS') return;
+
+  const dawn = room.meta.dawnState;
+  if (!dawn || !Array.isArray(dawn.steps)) return;
+
+  const nextIdx = (dawn.currentStep || 0) + 1;
+  if (nextIdx < dawn.steps.length) {
+    state.selectedDawnTargetId = null;
+    state.localDawnResult = null;
+    state.localQuizSelectionId = null;
+    state.localQuizAnsweredKey = null;
+
+    await db.ref(`rooms/${state.roomCode}/meta/dawnState`).update({
+      currentStep: nextIdx,
+      stepEndsAt: Date.now() + DAWN_STEP_DURATION_MS,
+      quizConfirmed: {}
+    });
+  } else if (force || nextIdx >= dawn.steps.length) {
+    await finishDawnActionsSequence(room);
+  }
+}
+
+async function finishDawnActionsSequence(room) {
+  state.selectedDawnTargetId = null;
+  state.localDawnResult = null;
+  state.localQuizSelectionId = null;
+  state.localQuizAnsweredKey = null;
+
+  await db.ref(`rooms/${state.roomCode}/meta`).update({
+    firstNightBeforeVote: false,
+    dawnState: null,
+    phase: 'VOTING'
+  });
+}
+
 async function handleMorningContinue() {
   hideAssassinationOverlay();
   const room = state.roomData;
   if (!room) return;
+
+  if (room.meta.triggerDawnAfterMorning) {
+    await launchDawnActionsSequence(room);
+    return;
+  }
 
   if (room.meta.round === 1 && room.meta.firstNightBeforeVote) {
     await db.ref(`rooms/${state.roomCode}/meta`).update({
@@ -1997,7 +2678,7 @@ async function checkWinConditions() {
   }
 }
 
-// --- FINE PARTITA (RIVELAZIONE COMPLETA AVATAR + RUOLO + CRONACA) ---
+// --- FINE PARTITA (RIVELAZIONE COMPLETA AVATAR + RUOLO + OGGETTI + CRONACA) ---
 function renderGameOverPhase(room, isHost) {
   showScreen('screen-gameover');
   const faithfulWon = room.meta.winner === 'FAITHFUL';
@@ -2015,15 +2696,16 @@ function renderGameOverPhase(room, isHost) {
   Object.entries(room.players || {}).forEach(([id, p]) => {
     const secret = room.secrets?.[id] || {};
     const isTraitor = secret.role === 'TRAITOR';
-    const finalAvatar = secret.personaAvatar || (isTraitor ? TRAITOR_PERSONA.avatar : 're.jpeg');
-    const personaLabel = secret.personaLabel || (isTraitor ? TRAITOR_PERSONA.label : 'Fedele');
+    const finalAvatar = secret.personaAvatar || "giullare.jpg";
+    const personaLabel = secret.personaLabel || (isTraitor ? "Traditore" : "Fedele");
+    const finalItem = getItemById(secret.currentItemId || secret.initialItemId);
 
     const li = document.createElement('li');
     li.className = 'player-item';
     li.innerHTML = `
       <div class="player-left">
         <span class="player-avatar-slot">${renderAvatarHtml(finalAvatar, personaLabel)}</span>
-        <span>${escapeHtml(p.name)} — <strong>${escapeHtml(personaLabel)}</strong> ${p.alive ? '' : '(Eliminato)'}</span>
+        <span>${escapeHtml(p.name)} — <strong>${escapeHtml(personaLabel)}</strong> (${escapeHtml(finalItem.name)}) ${p.alive ? '' : '(Eliminato)'}</span>
       </div>
       <span class="pill" style="color: ${isTraitor ? '#ff4d6d' : '#58a6ff'}; font-weight:700;">
         ${isTraitor ? 'TRADITORE' : 'FEDELE'}
@@ -2057,6 +2739,8 @@ async function resetToLobby() {
     [`rooms/${state.roomCode}/meta/phase`]: 'LOBBY',
     [`rooms/${state.roomCode}/meta/round`]: 1,
     [`rooms/${state.roomCode}/meta/firstNightBeforeVote`]: true,
+    [`rooms/${state.roomCode}/meta/firstMurderDone`]: false,
+    [`rooms/${state.roomCode}/meta/triggerDawnAfterMorning`]: false,
     [`rooms/${state.roomCode}/meta/missionType`]: 'SHIELD',
     [`rooms/${state.roomCode}/meta/missionEndsAt`]: null,
     [`rooms/${state.roomCode}/meta/shieldWinnerId`]: null,
@@ -2066,6 +2750,7 @@ async function resetToLobby() {
     [`rooms/${state.roomCode}/meta/justiciarUsed`]: false,
     [`rooms/${state.roomCode}/meta/exiledInfo`]: null,
     [`rooms/${state.roomCode}/meta/morningInfo`]: null,
+    [`rooms/${state.roomCode}/meta/dawnState`]: null,
     [`rooms/${state.roomCode}/meta/winner`]: null,
     [`rooms/${state.roomCode}/meta/winnerHeadline`]: null,
     [`rooms/${state.roomCode}/meta/winnerSummary`]: null,
@@ -2084,4 +2769,4 @@ async function resetToLobby() {
   });
 
   await db.ref().update(updates);
-   }
+    }
