@@ -64,7 +64,7 @@ body {
 }
 
 .vignette {
-  position: inset;
+  position: fixed;
   inset: 0;
   background: radial-gradient(circle at center, transparent 45%, rgba(0, 0, 0, 0.72) 100%);
 }
@@ -268,21 +268,22 @@ body {
   text-align: center;
 }
 
-.action-grid {
-  margin-top: 12px;
-}
-
 .join-row {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 10px;
+  margin-top: 12px;
+}
+
+.action-grid {
+  margin-top: 4px;
 }
 
 .divider {
   display: flex;
   align-items: center;
   text-align: center;
-  margin: 16px 0;
+  margin: 14px 0;
   color: var(--text-muted);
   font-size: 0.72rem;
   letter-spacing: 0.1em;
@@ -616,7 +617,6 @@ body {
   text-align: left;
 }
 
-/* Dimensioni uniformi per tutti i riquadri degli oggetti */
 .item-card {
   display: flex;
   align-items: center;
@@ -878,4 +878,4 @@ body {
 
 .hidden {
   display: none !important;
-   }
+}
