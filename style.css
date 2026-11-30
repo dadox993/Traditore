@@ -1,3 +1,8 @@
+/* ============================================================================
+   ---------- I L   T R A D I T O R E ----------
+   Foglio di stile principale — Conclave d'Ombra
+   ============================================================================ */
+
 :root {
   --bg-dark: #0d0a0f;
   --bg-card: #17121c;
@@ -13,7 +18,6 @@
   --text-muted: #b8adc2;
   --danger: #d9485f;
   --item-box-size: 64px;
-  --item-showcase-size: 72px;
 }
 
 * {
@@ -82,6 +86,16 @@ body {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.subbar-audio {
+  position: relative;
+  z-index: 10;
+  max-width: 640px;
+  margin: 8px auto 0;
+  padding: 0 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
 .brand-compact {
   display: flex;
   align-items: center;
@@ -140,6 +154,16 @@ body {
   color: var(--text-main);
   font-size: 1rem;
   cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.icon-btn:hover {
+  border-color: var(--border-gold);
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.2);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
 }
 
 .icon-btn.danger {
@@ -152,7 +176,7 @@ body {
   z-index: 1;
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 14px 48px;
+  padding: 10px 14px 48px;
 }
 
 .screen {
@@ -161,17 +185,37 @@ body {
 
 .screen.active {
   display: block;
-  animation: fadeIn 0.24s ease;
+  animation: fadeIn 0.28s ease;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 rgba(212, 175, 55, 0); }
+  50% { box-shadow: 0 0 24px rgba(212, 175, 55, 0.34); }
+}
+
+@keyframes shakeStage {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.phase-flash {
+  animation: pulseGlow 0.9s ease 2;
+}
+
+.stage-shake {
+  animation: shakeStage 0.42s ease;
+}
+
 .hero-card,
-.panel-card,
-.rules-card {
+.panel-card {
   background: linear-gradient(180deg, rgba(28, 22, 35, 0.95), rgba(18, 14, 23, 0.96));
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
@@ -188,6 +232,10 @@ body {
   margin-bottom: 6px;
 }
 
+.hero-kicker-center {
+  text-align: center;
+}
+
 .hero-title {
   margin: 0 0 8px;
   font-family: "Cinzel", serif;
@@ -197,11 +245,19 @@ body {
   color: var(--text-main);
 }
 
+.hero-title-center {
+  text-align: center;
+}
+
 .hero-subtitle {
   margin: 0 0 14px;
   font-size: 0.92rem;
   line-height: 1.45;
   color: var(--text-muted);
+}
+
+.hero-subtitle-center {
+  text-align: center;
 }
 
 .relics-strip {
@@ -221,6 +277,12 @@ body {
   gap: 5px;
   font-size: 0.72rem;
   color: var(--text-muted);
+  transition: transform 0.18s ease, border-color 0.2s ease;
+}
+
+.relic-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-gold);
 }
 
 .relic-pill img {
@@ -254,11 +316,13 @@ body {
   color: var(--text-main);
   font-size: 0.96rem;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .text-input:focus,
 .select-input:focus {
   border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.14);
 }
 
 .code-input {
@@ -312,7 +376,7 @@ body {
   font-weight: 700;
   font-size: 0.94rem;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.2s ease;
 }
 
 .btn:active {
@@ -333,12 +397,14 @@ body {
 .btn-gold {
   background: linear-gradient(135deg, var(--gold), #b48a1e);
   color: #140e04;
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.22);
 }
 
 .btn-burgundy {
   background: linear-gradient(135deg, var(--burgundy-bright), var(--burgundy));
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(163, 38, 62, 0.24);
 }
 
 .btn-outline-gold {
@@ -352,18 +418,6 @@ body {
   font-family: "Cinzel", serif;
   font-size: 1.05rem;
   color: var(--gold-light);
-}
-
-.rules-list {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  line-height: 1.5;
-}
-
-.rules-list li {
-  margin-bottom: 6px;
 }
 
 .error-box {
@@ -486,6 +540,12 @@ body {
   background: linear-gradient(135deg, rgba(122, 28, 46, 0.45), rgba(24, 18, 30, 0.95));
   border: 1px solid var(--border-gold);
   margin-bottom: 14px;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.phase-banner.night-mode {
+  background: linear-gradient(135deg, rgba(24, 18, 46, 0.78), rgba(12, 10, 20, 0.96));
+  border-color: rgba(155, 130, 255, 0.5);
 }
 
 .phase-kicker {
@@ -537,6 +597,7 @@ body {
 
 .identity-box {
   text-align: center;
+  animation: fadeIn 0.3s ease;
 }
 
 .portrait-frame {
@@ -549,6 +610,7 @@ body {
   overflow: hidden;
   display: grid;
   place-items: center;
+  box-shadow: 0 0 22px rgba(212, 175, 55, 0.25);
 }
 
 .portrait-img {
@@ -706,6 +768,7 @@ body {
   background: #191420;
   border: 1px solid var(--border-subtle);
   font-size: 0.84rem;
+  transition: transform 0.16s ease, border-color 0.2s ease, opacity 0.25s ease;
 }
 
 .seat-card.dead {
@@ -768,10 +831,12 @@ body {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.12s ease;
 }
 
-.target-btn:hover {
+.target-btn:hover:not(:disabled) {
   border-color: var(--gold);
+  transform: translateX(2px);
 }
 
 /* CHAT */
@@ -811,6 +876,7 @@ body {
   border-radius: 10px;
   background: #120e17;
   border: 1px solid rgba(255, 255, 255, 0.05);
+  animation: fadeIn 0.2s ease;
 }
 
 .chat-msg.system {
@@ -874,6 +940,7 @@ body {
   font-size: 0.84rem;
   font-weight: 600;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+  animation: fadeIn 0.2s ease;
 }
 
 .hidden {
