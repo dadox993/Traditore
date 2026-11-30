@@ -895,4 +895,11 @@ input[type="text"]:focus {
   transition: width 0.2s linear;
 }
 
-.timer-bar
+.timer-bar-fill.urgent {
+  background: linear-gradient(90deg, var(--crimson), #fb7185);
+}
+
+.hidden {
+  display: none !important;
+  pointer-events: none;
+     }
