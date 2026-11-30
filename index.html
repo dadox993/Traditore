@@ -68,23 +68,15 @@
       </div>
 
       <div class="panel-card">
-        <label class="field-label" for="playerNameInput">Il tuo nome in partita</label>
+        <label class="field-label" for="playerNameInput">Il tuo nick</label>
         <input
           id="playerNameInput"
           class="text-input"
           type="text"
           maxlength="20"
-          placeholder="Es. Ginevra, Corvo, Lady..."
+          placeholder="Inserisci il tuo nick..."
           autocomplete="off"
         />
-
-        <div class="action-grid">
-          <button id="createRoomBtn" class="btn btn-gold" type="button">
-            Crea Nuova Stanza
-          </button>
-        </div>
-
-        <div class="divider"><span>OPPURE ENTRA IN UNA STANZA</span></div>
 
         <div class="join-row">
           <input
@@ -97,6 +89,14 @@
           />
           <button id="joinRoomBtn" class="btn btn-burgundy" type="button">
             Entra
+          </button>
+        </div>
+
+        <div class="divider"><span>OPPURE</span></div>
+
+        <div class="action-grid">
+          <button id="createRoomBtn" class="btn btn-gold" type="button">
+            Crea Nuova Stanza
           </button>
         </div>
 
@@ -188,7 +188,7 @@
 
           <div class="role-badges">
             <span id="myCharacterName" class="badge-character">PERSONAGGIO</span>
-            <span id="myFactionBadge" class="badge-faction fedele">FEDELED</span>
+            <span id="myFactionBadge" class="badge-faction fedele">FEDELE</span>
           </div>
 
           <h3 id="myFactionHeading" class="faction-heading">SEI UN FEDELE</h3>
@@ -249,7 +249,23 @@
 
   <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- Inserisci qui il tuo blocco Firebase SDK + configurazione -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "TUA_API_KEY",
+      authDomain: "TUO_PROGETTO.firebaseapp.com",
+      databaseURL: "https://TUO_PROGETTO-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "TUO_PROGETTO",
+      storageBucket: "TUO_PROGETTO.firebasestorage.app",
+      messagingSenderId: "TUO_SENDER_ID",
+      appId: "TUO_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    window.__TRADITORE_DB__ = getDatabase(app);
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
