@@ -47,7 +47,7 @@
 
   <main class="app-container">
     <!-- ==========================================
-         1. SCHERMATA HOME / CREA O ENTRA (RIORDINATA)
+         1. SCHERMATA HOME / CREA O ENTRA
          ========================================== -->
     <section id="screen-home" class="screen active">
       <div class="hero-card glass-panel home-hero-card">
@@ -442,10 +442,8 @@
           <h3 id="dawnActorHeadline">Tocca a te agire!</h3>
           <p id="dawnActorInstruction" class="subtitle"></p>
 
-          <!-- Griglia selezione bersaglio (Furto / Spia Azione / Spia Oggetto Altrui) -->
           <div id="dawnTargetGrid" class="vote-grid"></div>
 
-          <!-- Risultato segreto per chi agisce / spia -->
           <div id="dawnResultCard" class="ally-box hidden">
             <div id="dawnResultIconBox" class="exile-avatar"></div>
             <h3 id="dawnResultTitle" style="margin: 6px 0;"></h3>
@@ -461,8 +459,11 @@
         <div id="dawnGroupQuizView" class="mission-box hidden">
           <span class="category-pill">QUIZ DEL REGNO • IN ATTESA DELL'ALBA</span>
           <h3 id="dawnQuizQuestion">Chi tra i presenti si farebbe impiccare per una battuta detta male?</h3>
-          <p class="subtitle" style="margin-bottom: 10px;">Vota un giocatore presente mentre qualcuno compie una mossa nell'ombra:</p>
+          <p class="subtitle" style="margin-bottom: 10px;">Seleziona un giocatore e clicca Conferma mentre qualcuno compie una mossa nell'ombra:</p>
           <div id="dawnQuizGrid" class="vote-grid"></div>
+          <button id="dawnConfirmQuizBtn" class="btn btn-primary btn-large" disabled>
+            Conferma
+          </button>
           <p id="dawnQuizFeedback" class="mission-feedback hidden"></p>
         </div>
 
