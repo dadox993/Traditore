@@ -48,7 +48,7 @@ async function initFirebase() {
 // ----------------------------------------------------------------------------
 // PERSONAGGI (16 personaggi — Giustiziere escluso perché legato alle missioni)
 // ----------------------------------------------------------------------------
-export const CHARACTER_ROSTER = [
+const CHARACTER_ROSTER = [
   { id: "boia", name: "Boia", img: "boia.jpg", emoji: "🪓" },
   { id: "cacciatore", name: "Cacciatore", img: "cacciatore.jpeg", emoji: "🏹" },
   { id: "cantastorie", name: "Cantastorie", img: "cantastorie.jpg", emoji: "🎵" },
@@ -70,7 +70,7 @@ export const CHARACTER_ROSTER = [
 // ----------------------------------------------------------------------------
 // OGGETTI SEGRETI (nomi file esatti dal repository GitHub)
 // ----------------------------------------------------------------------------
-export const SECRET_ITEMS = [
+const SECRET_ITEMS = [
   { id: "amuleto", name: "Amuleto", img: "amuleto.jpg", emoji: "📿", desc: "Protegge il possessore da un singolo attacco notturno." },
   { id: "anello_reale", name: "Anello Reale", img: "anello_reale.jpg", emoji: "💍", desc: "Simbolo di potere a corte che rafforza la parola in consiglio." },
   { id: "calamaio", name: "Calamaio", img: "calamaio.jpg", emoji: "🖋️", desc: "Permette di annotare sospetti o lasciare una traccia scritta." },
@@ -93,7 +93,7 @@ export const SECRET_ITEMS = [
 ];
 
 // Oggetto esclusivo assegnato in aggiunta al Traditore (insieme al Coltello)
-export const TRAITOR_BONUS_ITEM = {
+const TRAITOR_BONUS_ITEM = {
   id: "coltello_reliquia",
   name: "Pugnale del Traditore",
   img: "coltello.jpg",
