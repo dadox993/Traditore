@@ -3,517 +3,253 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b080e" />
-  <title>Il Traditore — Social Deduction Game</title>
+  <meta name="theme-color" content="#0d0a0f" />
+  <meta name="description" content="Il Traditore - Gioco sociale di ruolo e deduzione medievale online in tempo reale. Scopri chi trama nell'ombra, gestisci gli oggetti segreti e vota l'esilio." />
+  <title>Il Traditore — Gioco di Deduzione Medievale</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="ambient-bg"></div>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="vignette"></div>
+  </div>
 
-  <!-- HEADER FISSO -->
   <header class="topbar">
-    <div class="brand">
-      <span class="dagger-icon">
-        <img src="coltello.jpg" alt="Coltello" class="home-3d-img topbar-3d-img" />
-      </span>
-      <span class="brand-title">IL TRADITORE</span>
+    <div class="brand-compact">
+      <div class="brand-crest">
+        <img src="coltello.jpg" alt="Pugnale del Traditore" onerror="this.style.display='none';" />
+      </div>
+      <div>
+        <div class="brand-title">IL TRADITORE</div>
+        <div id="roomBadge" class="room-badge hidden">STANZA: ----</div>
+      </div>
     </div>
+
     <div class="topbar-actions">
-      <span id="roomBadge" class="room-badge hidden">STANZA: ----</span>
-      <button id="soundToggleBtn" class="icon-btn" title="Audio effetti" aria-label="Audio">🔊</button>
-      <button id="leaveBtn" class="icon-btn danger hidden" title="Esci dalla stanza" aria-label="Esci">✕</button>
+      <button id="soundToggleBtn" class="icon-btn" type="button" title="Audio" aria-label="Attiva o disattiva audio">🔊</button>
+      <button id="exitRoomBtn" class="icon-btn danger hidden" type="button" title="Esci dalla stanza" aria-label="Esci dalla stanza">✕</button>
     </div>
   </header>
 
-  <!-- BANNER SPETTATORE (GIOCATORE ELIMINATO) -->
-  <div id="spectatorBanner" class="spectator-banner hidden">
-    👻 Sei stato eliminato: stai osservando la partita come <strong>Spettro del Castello</strong>.
-  </div>
-
-  <!-- TOAST NOTIFICHE -->
-  <div id="toast" class="toast hidden"></div>
-
-  <!-- OVERLAY DRAMMATICO ASSASSINIO NOTTURNO -->
-  <div id="assassinationSlashOverlay" class="assassination-overlay hidden" aria-live="assertive">
-    <div class="slash-gash"></div>
-    <div class="slash-content">
-      <span class="slash-eyebrow">SANGUE NELLA NOTTE</span>
-      <h2 id="assassinationHeadline">Qualcuno è stato assassinato nella notte.</h2>
-      <p class="slash-sub">Tocca lo schermo per continuare</p>
-    </div>
-  </div>
-
-  <main class="app-container">
-    <!-- ==========================================
-         1. SCHERMATA HOME / CREA O ENTRA
-         ========================================== -->
-    <section id="screen-home" class="screen active">
-      <div class="hero-card glass-panel home-hero-card">
-        <div class="home-crest-row">
-          <span class="eyebrow">DEDUZIONE SOCIALE • 3–15 GIOCATORI</span>
-        </div>
-        <h1>Chi nasconde il pugnale?</h1>
-        <p class="subtitle">
-          Ogni giocatore riceve un volto e un oggetto segreto. Tra scambi nell'ombra, reliquie e spie all'alba, smaschera i Traditori prima che sia troppo tardi.
+  <main id="appContainer" class="app-container">
+    <!-- SCHERMATA HOME -->
+    <section id="homeScreen" class="screen active">
+      <div class="hero-card">
+        <div class="hero-kicker">CONCLAVE D'OMBRA • DEDUZIONE SOCIALE</div>
+        <h1 class="hero-title">IL TRADITORE</h1>
+        <p class="hero-subtitle">
+          Ogni giocatore riceve un volto segreto di corte e un oggetto misterioso.
+          Il Traditore agisce nell'ombra e ottiene anche il pugnale e una reliquia extra.
         </p>
 
-        <div class="form-group">
-          <label for="playerNameInput">1. Il tuo nome / nickname</label>
-          <input type="text" id="playerNameInput" maxlength="16" placeholder="Es. Davide" autocomplete="off" />
-        </div>
-
-        <div class="form-group">
-          <label for="roomCodeInput">2. Hai un codice stanza? Entra subito</label>
-          <div class="join-row">
-            <input type="text" id="roomCodeInput" maxlength="4" placeholder="CODICE" autocomplete="off" />
-            <button id="joinRoomBtn" class="btn btn-primary join-inline-btn">Entra</button>
+        <div class="relics-strip" aria-label="Reliquie del gioco">
+          <div class="relic-pill">
+            <img src="coltello.jpg" alt="Pugnale" onerror="this.style.display='none';" />
+            <span>Pugnale</span>
+          </div>
+          <div class="relic-pill">
+            <img src="diamante.jpg" alt="Diamante" onerror="this.style.display='none';" />
+            <span>Diamante</span>
+          </div>
+          <div class="relic-pill">
+            <img src="monocolo_catena.jpg" alt="Monocolo" onerror="this.style.display='none';" />
+            <span>Monocolo</span>
+          </div>
+          <div class="relic-pill">
+            <img src="shield_3d.jpg" alt="Scudo" onerror="this.style.display='none';" />
+            <span>Scudo</span>
           </div>
         </div>
-
-        <div class="divider"><span>oppure apri una nuova partita</span></div>
-
-        <button id="createRoomBtn" class="btn btn-secondary btn-large">
-          Crea Nuova Stanza
-        </button>
       </div>
 
-      <div class="rules-grid">
-        <div class="mini-card glass-panel">
-          <span class="mini-card-3d-wrap">
-            <img src="diamante.jpg" alt="Diamante 3D" class="home-3d-img card-3d-img" />
-          </span>
-          <h3>Volti & Oggetti</h3>
-          <p>12 oggetti segreti che passano di mano all'alba</p>
+      <div class="panel-card">
+        <label class="field-label" for="playerNameInput">Il tuo nome in partita</label>
+        <input
+          id="playerNameInput"
+          class="text-input"
+          type="text"
+          maxlength="20"
+          placeholder="Es. Ginevra, Corvo, Lady..."
+          autocomplete="off"
+        />
+
+        <div class="action-grid">
+          <button id="createRoomBtn" class="btn btn-gold" type="button">
+            Crea Nuova Stanza
+          </button>
         </div>
-        <div class="mini-card glass-panel">
-          <span class="mini-card-3d-wrap">
-            <img src="monocolo_catena.jpg" alt="Monocolo 3D" class="home-3d-img card-3d-img" />
-          </span>
-          <h3>Alba & Spie</h3>
-          <p>Furti, scambi alla cieca, quiz e lenti d'indagine</p>
+
+        <div class="divider"><span>OPPURE ENTRA IN UNA STANZA</span></div>
+
+        <div class="join-row">
+          <input
+            id="joinCodeInput"
+            class="text-input code-input"
+            type="text"
+            maxlength="6"
+            placeholder="CODICE"
+            autocomplete="off"
+          />
+          <button id="joinRoomBtn" class="btn btn-burgundy" type="button">
+            Entra
+          </button>
         </div>
-        <div class="mini-card glass-panel">
-          <span class="mini-card-3d-wrap">
-            <img src="shield_3d.jpg" alt="Scudo 3D" class="home-3d-img card-3d-img" />
-          </span>
-          <h3>Reliquie</h3>
-          <p>Scudo, Monocolo e Giustiziere nei primi round</p>
-        </div>
+
+        <div id="homeError" class="error-box hidden"></div>
+      </div>
+
+      <div class="rules-card">
+        <h2 class="section-heading">Come si gioca</h2>
+        <ul class="rules-list">
+          <li><strong>Ruoli e Oggetti:</strong> ogni giocatore riceve un personaggio casuale e un oggetto segreto. Il Traditore riceve il <strong>Pugnale</strong> e un <strong>oggetto extra</strong>.</li>
+          <li><strong>Giorno e Confronto:</strong> discutete, osservate i comportamenti e votate chi sospettate sia il Traditore.</li>
+          <li><strong>Notte e Alba:</strong> di notte il Traditore colpisce; all'alba vengono svelati gli esiti e i movimenti degli oggetti.</li>
+        </ul>
       </div>
     </section>
 
-    <!-- ==========================================
-         2. LOBBY SALA D'ATTESA
-         ========================================== -->
-    <section id="screen-lobby" class="screen">
-      <div class="glass-panel">
+    <!-- SCHERMATA LOBBY -->
+    <section id="lobbyScreen" class="screen">
+      <div class="panel-card">
         <div class="lobby-header">
           <div>
-            <span class="eyebrow">CODICE STANZA</span>
-            <h2 id="lobbyCodeDisplay" class="code-big">----</h2>
+            <div class="field-label">CODICE STANZA</div>
+            <div id="lobbyCodeDisplay" class="room-code-big">----</div>
           </div>
-          <button id="copyInviteBtn" class="btn btn-outline btn-sm">🔗 Invita Amici</button>
+          <div class="lobby-code-actions">
+            <button id="copyCodeBtn" class="btn btn-outline-gold btn-sm" type="button">Copia Codice</button>
+            <button id="shareInviteBtn" class="btn btn-outline-gold btn-sm" type="button">Invita</button>
+          </div>
         </div>
 
-        <div class="players-header">
-          <span>Giocatori connessi (<strong id="playerCount">0</strong>/15)</span>
-          <span id="rolePreviewBadge" class="pill">Min. 3 giocatori</span>
+        <div class="settings-box">
+          <div class="settings-row">
+            <label for="traitorCountSelect" class="field-label no-margin">Numero di Traditori</label>
+            <select id="traitorCountSelect" class="select-input">
+              <option value="1" selected>1 Traditore</option>
+              <option value="2">2 Traditori</option>
+            </select>
+          </div>
+          <p class="settings-hint">Servono almeno 3 giocatori per avviare la partita.</p>
         </div>
 
-        <ul id="lobbyPlayerList" class="player-list"></ul>
+        <div class="players-section">
+          <div class="section-row">
+            <h2 class="section-heading no-margin">Giocatori in sala (<span id="playerCountLabel">0</span>)</h2>
+            <span id="hostBadge" class="tag-pill">In attesa</span>
+          </div>
+          <ul id="lobbyPlayersList" class="players-list"></ul>
+        </div>
 
-        <div id="hostLobbyControls" class="lobby-footer hidden">
-          <button id="startGameBtn" class="btn btn-primary btn-large" disabled>
-            Servono almeno 3 giocatori
+        <div id="lobbyError" class="error-box hidden"></div>
+
+        <div class="lobby-footer">
+          <button id="startGameBtn" class="btn btn-gold hidden" type="button">
+            Avvia Partita
           </button>
+          <div id="waitingHostMsg" class="waiting-note">
+            In attesa che l'organizzatore avvii la partita...
+          </div>
         </div>
-        <p id="guestLobbyWait" class="wait-note">In attesa che l'host avvii la partita...</p>
       </div>
     </section>
 
-    <!-- ==========================================
-         3. RIVELAZIONE RUOLO & OGGETTO INIZIALE
-         ========================================== -->
-    <section id="screen-role" class="screen">
-      <div class="glass-panel text-center">
-        <span class="eyebrow">IDENTITÀ & OGGETTO SEGRETO</span>
-        <h2>Tocca per scoprire chi sei</h2>
-        <p class="subtitle">Assicurati che nessuno guardi il tuo schermo.</p>
+    <!-- SCHERMATA PARTITA -->
+    <section id="gameScreen" class="screen">
+      <div class="phase-banner">
+        <div>
+          <div id="phaseKicker" class="phase-kicker">FASE • GIORNO 1</div>
+          <h2 id="phaseTitle" class="phase-title">Rivelazione Identità</h2>
+        </div>
+        <div id="aliveCounter" class="alive-pill">Vivi: 0</div>
+      </div>
 
-        <div id="secretRoleCard" class="secret-card">
-          <div class="secret-card-front">
-            <span class="tap-icon">👆</span>
-            <h3>TOCCA PER RIVELARE</h3>
-            <p>Il tuo personaggio e il tuo oggetto iniziale sono nascosti</p>
-          </div>
-
-          <div id="secretRoleBack" class="secret-card-back hidden">
-            <div id="roleAvatarBox" class="role-avatar-frame"></div>
-            <div id="rolePersonaLabel" class="persona-title-pill">Re</div>
-            <span id="roleBadgeType" class="role-pill">FEDELE</span>
-            <h3 id="roleTitle">SEI UN FEDELE</h3>
-            <p id="roleDescription"></p>
-
-            <!-- OGGETTO REALE ASSEGNATO -->
-            <div id="initialItemBox" class="item-reveal-card">
-              <div id="initialItemImgBox" class="item-thumb-box"></div>
-              <div class="item-reveal-info">
-                <span class="item-tag">OGGETTO ASSEGNATO</span>
-                <strong id="initialItemName">Sigillo Reale</strong>
-                <small id="initialItemNote">All'alba gli oggetti possono muoversi senza che tu veda il nuovo.</small>
-              </div>
-            </div>
-
-            <!-- OGGETTO DI COPERTURA (SOLO PER IL TRADITORE) -->
-            <div id="coverItemBox" class="item-reveal-card cover-item-card hidden">
-              <div id="coverItemImgBox" class="item-thumb-box"></div>
-              <div class="item-reveal-info">
-                <span class="item-tag cover-tag">ALIBI DI COPERTURA</span>
-                <strong id="coverItemName">Diamante</strong>
-                <small>Puoi fingere di avere questo oggetto assegnato dall'inizio durante il dibattito!</small>
-              </div>
-            </div>
-
-            <div id="fellowTraitorBox" class="ally-box hidden"></div>
-          </div>
+      <!-- BRIEFING IDENTITA & OGGETTI -->
+      <div id="briefingCard" class="panel-card">
+        <div id="revealCover" class="reveal-cover">
+          <div class="reveal-kicker">IDENTITÀ & OGGETTI SEGRETI</div>
+          <h3 class="reveal-title">TOCCA PER SCOPRIRE CHI SEI</h3>
+          <p class="reveal-sub">Assicurati che nessuno guardi il tuo schermo.</p>
+          <button id="revealIdentityBtn" class="btn btn-gold" type="button">
+            Mostra Identità Segreta
+          </button>
         </div>
 
-        <button id="confirmRoleBtn" class="btn btn-primary btn-large hidden">
-          Ho memorizzato tutto — Pronto!
+        <div id="identityRevealedBox" class="identity-box hidden">
+          <div class="portrait-frame">
+            <img id="myCharacterImg" src="" alt="Personaggio" class="portrait-img" />
+            <div id="myCharacterEmoji" class="portrait-emoji hidden">🎭</div>
+          </div>
+
+          <div class="role-badges">
+            <span id="myCharacterName" class="badge-character">PERSONAGGIO</span>
+            <span id="myFactionBadge" class="badge-faction fedele">FEDELED</span>
+          </div>
+
+          <h3 id="myFactionHeading" class="faction-heading">SEI UN FEDELE</h3>
+          <p id="myFactionDesc" class="faction-desc">
+            Scopri chi trama nell'ombra e vota per esiliare tutti i Traditori.
+          </p>
+
+          <div id="myItemsContainer" class="items-grid"></div>
+
+          <button id="readyNextPhaseBtn" class="btn btn-gold" type="button">
+            Ho memorizzato tutto — Pronto!
+          </button>
+          <div id="readyStatusText" class="ready-counter">Giocatori pronti: 0/0</div>
+        </div>
+      </div>
+
+      <!-- TAVOLA & VOTAZIONE / AZIONI -->
+      <div id="gameplayCard" class="panel-card hidden">
+        <div class="table-stage">
+          <img src="tavolorotondo.jpg" alt="Tavolo del Conclave" class="round-table-img" onerror="this.style.display='none';" />
+          <div id="tablePlayersGrid" class="table-players-grid"></div>
+        </div>
+
+        <div id="actionPanel" class="action-panel"></div>
+
+        <div class="chat-box">
+          <div class="chat-header">
+            <span>BISBIGLI DI CORTE</span>
+            <span id="chatStatusHint" class="chat-hint">Tempo reale</span>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <form id="chatForm" class="chat-form">
+            <input
+              id="chatInput"
+              class="text-input chat-input"
+              type="text"
+              maxlength="180"
+              placeholder="Scrivi un messaggio o un'accusa..."
+              autocomplete="off"
+            />
+            <button class="btn btn-burgundy btn-sm" type="submit">Invia</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- FINE PARTITA -->
+      <div id="gameOverCard" class="panel-card hidden">
+        <div class="gameover-kicker">VERDETTO FINALE</div>
+        <h2 id="winnerTitle" class="gameover-title">VINCONO I FEDELI</h2>
+        <p id="winnerSubtitle" class="gameover-subtitle"></p>
+        <div id="finalRosterList" class="final-roster"></div>
+        <button id="playAgainBtn" class="btn btn-gold" type="button">
+          Nuova Partita nella Stanza
         </button>
-        <p id="roleReadyCounter" class="wait-note">Giocatori pronti: 0/0</p>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         3B. BRIEFING RELIQUIA PRIMA DELLA MISSIONE
-         ========================================== -->
-    <section id="screen-mission-briefing" class="screen">
-      <div class="glass-panel text-center">
-        <span id="briefingEyebrow" class="eyebrow">ROUND <span class="round-num">1</span> • 1ª MISSIONE</span>
-        <div class="briefing-relic-showcase">
-          <img id="briefingRelicImg" src="shield_3d.jpg" alt="Reliquia" class="briefing-relic-img" />
-        </div>
-        <h2 id="briefingStatement" class="briefing-statement">
-          MISSIONE N°1: VINCI LO SCUDO CHE TI RENDERÀ IMMUNE NELLA NOTTE.
-        </h2>
-        <button id="briefingContinueBtn" class="btn btn-primary btn-large">
-          Prosegui
-        </button>
-        <p id="briefingReadyCounter" class="wait-note">Pronti: 0/0</p>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         4. MISSIONI UNICHE (ROUND 1, 2, 3)
-         ========================================== -->
-    <section id="screen-mission" class="screen">
-      <div class="glass-panel">
-        <div class="mission-header-top">
-          <div class="mission-relic-badge">
-            <img id="missionRelicImg" src="shield_3d.jpg" alt="Reliquia" class="relic-img" />
-          </div>
-          <div class="mission-header-copy">
-            <span id="missionEyebrow" class="eyebrow">ROUND <span class="round-num">1</span> • 1ª MISSIONE UNICA</span>
-            <h2 id="missionPhaseTitle">Missione per lo Scudo</h2>
-            <p id="missionPhaseSubtitle" class="subtitle">30 secondi: rispondi bene e veloce per vincere lo Scudo segreto prima della notte.</p>
-          </div>
-          <div class="mission-timer-box">
-            <span id="missionTimerText" class="timer-badge">30s</span>
-          </div>
-        </div>
-
-        <div class="timer-bar-track">
-          <div id="missionTimerFill" class="timer-bar-fill"></div>
-        </div>
-
-        <div id="missionCard" class="mission-box">
-          <span id="missionCategoryTag" class="category-pill">CULTURA</span>
-          <h3 id="missionQuestion">Domanda in caricamento...</h3>
-          <div id="missionOptions" class="mission-options"></div>
-          <p id="missionFeedback" class="mission-feedback hidden"></p>
-        </div>
-
-        <div id="hostMissionNext" class="hidden">
-          <button id="advanceToVotingBtn" class="btn btn-secondary btn-large">
-            Forza Chiusura Missione
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         4B. POTERE DEL MONOCOLO (SOLO ROUND 2)
-         ========================================== -->
-    <section id="screen-monocle" class="screen">
-      <div class="glass-panel text-center">
-        <div class="mission-relic-badge center-badge">
-          <img src="cannocchiale.jpg" alt="Monocolo" class="relic-img" />
-        </div>
-        <span class="eyebrow">POTERE DEL MONOCOLO</span>
-
-        <div id="monocleWinnerView" class="hidden">
-          <h2>Scegli chi spiare</h2>
-          <p class="subtitle">Hai vinto il Monocolo: seleziona un giocatore per ricevere un indizio riservato.</p>
-          <div id="monocleSelectBox">
-            <div id="monocleTargetGrid" class="vote-grid"></div>
-            <button id="confirmMonocleBtn" class="btn btn-primary btn-large" disabled>
-              Spia Giocatore
-            </button>
-          </div>
-
-          <div id="monocleClueCard" class="ally-box hidden">
-            <div id="monocleTargetAvatar" class="exile-avatar"></div>
-            <h3 id="monocleTargetName" style="margin: 6px 0;"></h3>
-            <p id="monocleClueText" style="font-style: italic; font-size: 0.95rem;"></p>
-          </div>
-
-          <button id="proceedFromMonocleBtn" class="btn btn-secondary btn-large hidden" style="margin-top: 14px;">
-            Vai alla Tavola Rotonda
-          </button>
-        </div>
-
-        <div id="monocleWaitView">
-          <h2>Qualcuno sta usando il Monocolo...</h2>
-          <p class="subtitle">Il vincitore della missione sta osservando un abitante del regno nell'ombra.</p>
-          <div class="pulse-ring">🔭</div>
-          <div id="hostForceFromMonocle" class="hidden" style="margin-top: 14px;">
-            <button id="forceVotingFromMonocleBtn" class="btn btn-outline btn-sm">Salta alla Tavola Rotonda</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         5. DISCUSSIONE CIRCOLARE, CHAT & VOTO
-         ========================================== -->
-    <section id="screen-voting" class="screen">
-      <div class="glass-panel">
-        <span class="eyebrow">TAVOLA ROTONDA • ROUND <span class="round-num">1</span></span>
-        <h2 id="votingMainTitle">Chi vuoi esiliare?</h2>
-
-        <div id="missionWinnerBanner" class="shield-banner hidden"></div>
-
-        <div id="shieldStatusBanner" class="shield-banner hidden">
-          🛡️ Possiedi lo <strong>Scudo Segreto</strong>: sei protetto dall'attacco notturno!
-        </div>
-
-        <div id="monocleReminderBanner" class="shield-banner hidden">
-          🔭 <span id="monocleReminderText"></span>
-        </div>
-
-        <!-- PANNELLO GIUSTIZIERE (SOLO VINCITORE ROUND 3) -->
-        <div id="justiciarPanel" class="justiciar-box hidden">
-          <div class="justiciar-head">
-            <img src="giustiziere.jpg" alt="Giustiziere" class="relic-img-sm" />
-            <div>
-              <strong>Potere del Giustiziere attivo!</strong>
-              <p id="justiciarDesc" class="justiciar-sub"></p>
-            </div>
-          </div>
-          <button id="toggleJusticiarModeBtn" class="btn btn-danger btn-sm">
-            Attiva Accusa Pubblica del Giustiziere
-          </button>
-        </div>
-
-        <p id="votingInstructionText" class="subtitle">Discutete a voce o in chat, poi tocca il giocatore che vuoi esiliare:</p>
-
-        <!-- TAVOLA ROTONDA CIRCOLARE -->
-        <div class="round-table-stage">
-          <div id="votingGrid" class="round-table-arena"></div>
-        </div>
-
-        <button id="confirmVoteBtn" class="btn btn-danger btn-large" disabled>
-          Conferma Voto
-        </button>
-        <p id="voteProgressText" class="wait-note">Voti registrati: 0/0</p>
-
-        <!-- CHAT GENERALE -->
-        <div class="general-chat-box">
-          <div class="chat-header-row">
-            <h4>💬 Chat della Tavola Rotonda</h4>
-            <div class="chat-header-badges">
-              <span id="unreadChatBadge" class="unread-badge hidden">0 nuovi</span>
-              <span class="chat-hint">Visibile a tutti</span>
-            </div>
-          </div>
-          <div id="generalChatMessages" class="chat-messages"></div>
-          <div class="chat-input-row">
-            <input type="text" id="generalChatInput" maxlength="160" placeholder="Scrivi un'accusa o difenditi..." autocomplete="off" />
-            <button id="sendGeneralChatBtn" class="btn btn-primary btn-sm">Invia</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         6. ESITO ESILIO / GIUSTIZIERE
-         ========================================== -->
-    <section id="screen-exile" class="screen">
-      <div class="glass-panel text-center">
-        <span id="exileEyebrow" class="eyebrow">VERDETTO DELLA TAVOLA ROTONDA</span>
-        <div id="exileAvatar" class="exile-avatar"></div>
-        <h2 id="exileAnnouncement">Nessuno è stato esiliato</h2>
-        <div id="exileRoleReveal" class="revealed-role-pill"></div>
-        <p id="exileSubtext" class="subtitle"></p>
-
-        <div id="hostExileNext" class="hidden">
-          <button id="startNightBtn" class="btn btn-primary btn-large">
-            Cala la Notte 🌙
-          </button>
-        </div>
-        <p id="guestExileWait" class="wait-note">In attesa che l'host faccia calare la notte...</p>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         7. FASE NOTTE (TRADITORE vs FEDELI)
-         ========================================== -->
-    <section id="screen-night" class="screen">
-      <div id="nightTraitorView" class="glass-panel hidden">
-        <span class="eyebrow traitor-text">NOTTE • CONSIGLIO DEI TRADITORI</span>
-        <h2 id="nightTraitorTitle">Scegli la vittima della notte</h2>
-        <p id="nightTraitorDesc" class="subtitle">Se il bersaglio ha lo Scudo, sopravviverà.</p>
-
-        <div id="traitorChatBox" class="traitor-chat hidden">
-          <h4>Chat segreta tra complici</h4>
-          <div id="traitorMessages" class="chat-messages"></div>
-          <div class="chat-input-row">
-            <input type="text" id="traitorChatInput" placeholder="Scrivi al tuo complice..." />
-            <button id="sendTraitorChatBtn" class="btn btn-sm btn-danger">Invia</button>
-          </div>
-        </div>
-
-        <div id="nightTargetGrid" class="vote-grid"></div>
-
-        <button id="confirmNightKillBtn" class="btn btn-danger btn-large" disabled>
-          Colpisci nell'Ombra
-        </button>
-      </div>
-
-      <div id="nightFaithfulView" class="glass-panel text-center">
-        <span class="eyebrow">NOTTE NEL CASTELLO</span>
-        <h2>Tutti chiudono gli occhi...</h2>
-        <p class="subtitle">Tocca un sospetto per simulare attività sullo schermo e non farti scoprire se sei un Fedele.</p>
-        <div id="decoyOptions" class="decoy-grid"></div>
-        <div class="pulse-ring">🌙</div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         8. ALBA / ANNUNCIO DELITTO
-         ========================================== -->
-    <section id="screen-morning" class="screen">
-      <div class="glass-panel text-center">
-        <span class="eyebrow">ALBA DEL ROUND <span class="round-num">1</span></span>
-        <div id="morningIcon" class="exile-avatar">🌅</div>
-        <h2 id="morningTitle">Il sole sorge sul castello</h2>
-        <p id="morningText" class="subtitle"></p>
-        <div id="morningRoleBadge" class="revealed-role-pill hidden"></div>
-
-        <div id="hostMorningNext" class="hidden">
-          <button id="nextRoundBtn" class="btn btn-primary btn-large">
-            Prosegui all'Alba
-          </button>
-        </div>
-        <p id="guestMorningWait" class="wait-note">In attesa dell'host...</p>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         8B. AZIONI DELL'ALBA (FURTO, SCAMBI, SPIE + QUIZ)
-         ========================================== -->
-    <section id="screen-dawn-actions" class="screen">
-      <div class="glass-panel">
-        <div class="dawn-top-bar">
-          <div>
-            <span id="dawnStepEyebrow" class="eyebrow">ALBA • AZIONI SEGRETE</span>
-            <h2 id="dawnStepTitle">Qualcosa si muove nell'ombra...</h2>
-          </div>
-          <div class="mission-timer-box">
-            <span id="dawnTimerText" class="timer-badge">25s</span>
-          </div>
-        </div>
-
-        <div class="timer-bar-track">
-          <div id="dawnTimerFill" class="timer-bar-fill"></div>
-        </div>
-
-        <!-- VISTA ATTIVA (CHI DEVE RUBARE, MESCOLARE, SCAMBIARE O SPIARE) -->
-        <div id="dawnActiveActorView" class="dawn-action-card hidden">
-          <div id="dawnActorBadge" class="dawn-actor-icon">🕵️</div>
-          <h3 id="dawnActorHeadline">Tocca a te agire!</h3>
-          <p id="dawnActorInstruction" class="subtitle"></p>
-
-          <div id="dawnTargetGrid" class="vote-grid"></div>
-
-          <div id="dawnResultCard" class="ally-box hidden">
-            <div id="dawnResultIconBox" class="exile-avatar"></div>
-            <h3 id="dawnResultTitle" style="margin: 6px 0;"></h3>
-            <p id="dawnResultDesc" style="font-size: 0.94rem;"></p>
-          </div>
-
-          <button id="dawnPrimaryActionBtn" class="btn btn-primary btn-large" disabled>
-            Conferma Azione
-          </button>
-        </div>
-
-        <!-- VISTA QUIZ DI GRUPPO (PER CHI NON STA AGENDO IN QUESTO TURNO) -->
-        <div id="dawnGroupQuizView" class="mission-box hidden">
-          <span class="category-pill">QUIZ DEL REGNO • IN ATTESA DELL'ALBA</span>
-          <h3 id="dawnQuizQuestion">Chi tra i presenti si farebbe impiccare per una battuta detta male?</h3>
-          <p class="subtitle" style="margin-bottom: 10px;">Seleziona un giocatore e clicca Conferma mentre qualcuno compie una mossa nell'ombra:</p>
-          <div id="dawnQuizGrid" class="vote-grid"></div>
-          <button id="dawnConfirmQuizBtn" class="btn btn-primary btn-large" disabled>
-            Conferma
-          </button>
-          <p id="dawnQuizFeedback" class="mission-feedback hidden"></p>
-        </div>
-
-        <div id="hostDawnForceBox" class="hidden" style="margin-top: 12px;">
-          <button id="forceNextDawnStepBtn" class="btn btn-outline btn-sm">
-            Avanza Turno Alba (Host)
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         9. FINE PARTITA + CRONACA STORICA
-         ========================================== -->
-    <section id="screen-gameover" class="screen">
-      <div class="glass-panel text-center">
-        <span class="eyebrow">FINE DELLA PARTITA</span>
-        <div id="winnerIcon" class="big-emoji">🏆</div>
-        <h2 id="winnerHeadline">VINCONO I FEDELI!</h2>
-        <p id="winnerSummary" class="subtitle"></p>
-
-        <h4 style="margin: 14px 0 6px; text-align:left; font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px;">
-          Identità e Oggetti Finali
-        </h4>
-        <ul id="finalRolesList" class="player-list"></ul>
-
-        <div class="chronicle-box">
-          <h4>📜 Cronaca della Partita</h4>
-          <ul id="chronicleList" class="chronicle-list"></ul>
-        </div>
-
-        <div id="hostGameOverControls" class="hidden">
-          <button id="playAgainBtn" class="btn btn-primary btn-large">
-            Nuova Partita nella stessa Stanza
-          </button>
-        </div>
       </div>
     </section>
   </main>
 
-  <!-- Firebase SDK Compat -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js"></script>
+  <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Inserisci qui il tuo blocco Firebase SDK + configurazione -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>
