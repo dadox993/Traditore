@@ -2,8 +2,6 @@
 // IL TRADITORE — Logica di gioco sincronizzata con Firebase Realtime Database
 // ============================================================================
 
-// Se usi una configurazione Firebase globale nell'HTML (es. window.FIREBASE_CONFIG),
-// viene letta automaticamente; in alternativa puoi inserirla qui sotto.
 const FALLBACK_FIREBASE_CONFIG = window.FIREBASE_CONFIG || null;
 
 let db = null;
@@ -11,7 +9,6 @@ let rtdbRef = null;
 let rtdbSet = null;
 let rtdbGet = null;
 let rtdbUpdate = null;
-let rtdbPush = null;
 let rtdbOnValue = null;
 
 async function initFirebase() {
@@ -25,7 +22,6 @@ async function initFirebase() {
       rtdbSet = mod.set;
       rtdbGet = mod.get;
       rtdbUpdate = mod.update;
-      rtdbPush = mod.push;
       rtdbOnValue = mod.onValue;
       return true;
     }
@@ -39,7 +35,6 @@ async function initFirebase() {
       rtdbSet = dbMod.set;
       rtdbGet = dbMod.get;
       rtdbUpdate = dbMod.update;
-      rtdbPush = dbMod.push;
       rtdbOnValue = dbMod.onValue;
       return true;
     }
@@ -109,7 +104,6 @@ export const SECRET_ITEMS = [
   }
 ];
 
-// Oggetto esclusivo assegnato in aggiunta al Traditore (insieme al Coltello)
 export const TRAITOR_BONUS_ITEM = {
   id: "coltello_reliquia",
   name: "Pugnale del Traditore",
@@ -239,13 +233,11 @@ function assignRolesAndItems(playersMap, traitorCount) {
   const shuffledIds = shuffleArray(playerIds);
   const actualTraitors = Math.min(Math.max(1, Number(traitorCount) || 1), Math.max(1, playerIds.length - 1));
 
-  // Pool personaggi (riciclato in modo casuale se i giocatori superano il numero base)
   const charPool = [];
   while (charPool.length < playerIds.length) {
     charPool.push(...shuffleArray(CHARACTER_ROSTER));
   }
 
-  // Pool oggetti base (stesso numero dei personaggi base, mescolato random)
   const itemPool = [];
   while (itemPool.length < playerIds.length) {
     itemPool.push(...shuffleArray(SECRET_ITEMS));
@@ -259,7 +251,6 @@ function assignRolesAndItems(playersMap, traitorCount) {
     const baseItem = itemPool[idx];
     const items = [baseItem];
 
-    // Il Traditore riceve sempre l'oggetto extra insieme al pugnale
     if (isTraitor) {
       items.push({ ...TRAITOR_BONUS_ITEM });
     }
@@ -600,7 +591,7 @@ async function createRoom() {
   hideError(el.homeError);
   const name = el.playerNameInput.value.trim();
   if (!name) {
-    showError(el.homeError, "Inserisci il tuo nome prima di creare una stanza.");
+    showError(el.homeError, "Inserisci il tuo nick prima di creare una stanza.");
     return;
   }
 
@@ -646,7 +637,7 @@ async function joinRoom() {
   const code = el.joinCodeInput.value.trim().toUpperCase();
 
   if (!name) {
-    showError(el.homeError, "Inserisci il tuo nome per entrare.");
+    showError(el.homeError, "Inserisci il tuo nick per entrare.");
     return;
   }
   if (!code) {
