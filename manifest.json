@@ -1,20 +1,26 @@
 {
   "name": "Il Traditore",
-  "short_name": "Traditore",
+  "short_name": "Il Traditore",
+  "description": "Gioco sociale di ruolo e deduzione medievale online in tempo reale.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#09090d",
-  "theme_color": "#09090d",
+  "orientation": "portrait",
+  "background_color": "#0d0a0f",
+  "theme_color": "#0d0a0f",
+  "lang": "it-IT",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "coltello.jpg",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/jpeg",
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "coltello.jpg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
