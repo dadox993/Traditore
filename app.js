@@ -248,6 +248,12 @@ const el = {
   slashHeadline: document.getElementById("assassinationHeadline")
 };
 
+function hideOverlay() {
+  if (el.slashOverlay) {
+    el.slashOverlay.classList.add("hidden");
+  }
+}
+
 function getOrCreatePlayerId() {
   let id = sessionStorage.getItem("traditore_pid");
   if (!id) {
@@ -1095,6 +1101,8 @@ function escapeAttr(str) {
 // ----------------------------------------------------------------------------
 // EVENT LISTENERS
 // ----------------------------------------------------------------------------
+hideOverlay();
+
 if (el.playerNameInput) el.playerNameInput.value = state.playerName;
 if (el.createRoomBtn) el.createRoomBtn.addEventListener("click", createRoom);
 if (el.joinRoomBtn) el.joinRoomBtn.addEventListener("click", joinRoom);
@@ -1105,7 +1113,7 @@ if (el.exitRoomBtn) el.exitRoomBtn.addEventListener("click", leaveRoom);
 if (el.slashOverlay) {
   el.slashOverlay.addEventListener("click", () => {
     SFX.click();
-    el.slashOverlay.classList.add("hidden");
+    hideOverlay();
   });
 }
 
