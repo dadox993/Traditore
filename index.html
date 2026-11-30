@@ -31,18 +31,21 @@
     </div>
 
     <div class="topbar-actions">
-      <button id="soundToggleBtn" class="icon-btn" type="button" title="Audio" aria-label="Attiva o disattiva audio">🔊</button>
       <button id="exitRoomBtn" class="icon-btn danger hidden" type="button" title="Esci dalla stanza" aria-label="Esci dalla stanza">✕</button>
     </div>
   </header>
+
+  <div class="subbar-audio">
+    <button id="soundToggleBtn" class="icon-btn" type="button" title="Audio" aria-label="Attiva o disattiva audio">🔊</button>
+  </div>
 
   <main id="appContainer" class="app-container">
     <!-- SCHERMATA HOME -->
     <section id="homeScreen" class="screen active">
       <div class="hero-card">
-        <div class="hero-kicker">CONCLAVE D'OMBRA • DEDUZIONE SOCIALE</div>
-        <h1 class="hero-title">IL TRADITORE</h1>
-        <p class="hero-subtitle">
+        <div class="hero-kicker hero-kicker-center">CONCLAVE D'OMBRA • DEDUZIONE SOCIALE</div>
+        <h1 class="hero-title hero-title-center">IL TRADITORE</h1>
+        <p class="hero-subtitle hero-subtitle-center">
           Ogni giocatore riceve un volto segreto di corte e un oggetto misterioso.
           Il Traditore agisce nell'ombra e ottiene anche il pugnale e una reliquia extra.
         </p>
@@ -102,15 +105,6 @@
 
         <div id="homeError" class="error-box hidden"></div>
       </div>
-
-      <div class="rules-card">
-        <h2 class="section-heading">Come si gioca</h2>
-        <ul class="rules-list">
-          <li><strong>Ruoli e Oggetti:</strong> ogni giocatore riceve un personaggio casuale e un oggetto segreto. Il Traditore riceve il <strong>Pugnale</strong> e un <strong>oggetto extra</strong>.</li>
-          <li><strong>Giorno e Confronto:</strong> discutete, osservate i comportamenti e votate chi sospettate sia il Traditore.</li>
-          <li><strong>Notte e Alba:</strong> di notte il Traditore colpisce; all'alba vengono svelati gli esiti e i movimenti degli oggetti.</li>
-        </ul>
-      </div>
     </section>
 
     <!-- SCHERMATA LOBBY -->
@@ -161,7 +155,7 @@
 
     <!-- SCHERMATA PARTITA -->
     <section id="gameScreen" class="screen">
-      <div class="phase-banner">
+      <div id="phaseBanner" class="phase-banner">
         <div>
           <div id="phaseKicker" class="phase-kicker">FASE • GIORNO 1</div>
           <h2 id="phaseTitle" class="phase-title">Rivelazione Identità</h2>
@@ -207,7 +201,7 @@
 
       <!-- TAVOLA & VOTAZIONE / AZIONI -->
       <div id="gameplayCard" class="panel-card hidden">
-        <div class="table-stage">
+        <div id="tableStage" class="table-stage">
           <img src="tavolorotondo.jpg" alt="Tavolo del Conclave" class="round-table-img" onerror="this.style.display='none';" />
           <div id="tablePlayersGrid" class="table-players-grid"></div>
         </div>
