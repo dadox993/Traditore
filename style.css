@@ -1356,6 +1356,10 @@ input[type="text"]:focus {
   margin-bottom: 6px;
 }
 
+#dawnConfirmQuizBtn {
+  margin-top: 4px;
+}
+
 /* CRONACA STORICA FINE PARTITA */
 .chronicle-box {
   margin-top: 16px;
