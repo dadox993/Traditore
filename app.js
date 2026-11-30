@@ -39,6 +39,24 @@ async function initFirebase() {
       rtdbOnValue = dbMod.onValue;
       return true;
     }
+
+    if (window.firebase && window.firebase.apps) {
+      const compatApp = window.firebase.apps.length ? window.firebase.app() : null;
+      if (compatApp) {
+        const compatDb = compatApp.database();
+        db = compatDb;
+        rtdbRef = (database, path) => database.ref(path);
+        rtdbSet = (refObj, val) => refObj.set(val);
+        rtdbGet = (refObj) => refObj.get();
+        rtdbUpdate = (refObj, val) => refObj.update(val);
+        rtdbOnValue = (refObj, cb) => {
+          const handler = (snap) => cb(snap);
+          refObj.on("value", handler);
+          return () => refObj.off("value", handler);
+        };
+        return true;
+      }
+    }
   } catch (err) {
     console.error("Errore inizializzazione Firebase:", err);
   }
