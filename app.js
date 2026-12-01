@@ -263,6 +263,10 @@ function injectRoundTableStyles() {
   const style = document.createElement("style");
   style.id = "traditore-round-table-style";
   style.textContent = `
+    .screen:not(.active) {
+      display: none !important;
+    }
+
     .round-table-arena {
       position: relative;
       width: 100%;
@@ -718,6 +722,16 @@ function resetGameOverFullscreen() {
   }
 }
 
+function hideRoundTableScreen() {
+  if (el.gameScreen) {
+    el.gameScreen.classList.remove("active");
+    el.gameScreen.classList.add("hidden");
+  }
+  if (el.gameplayCard) {
+    el.gameplayCard.classList.add("hidden");
+  }
+}
+
 function getOrCreatePlayerId() {
   let id = sessionStorage.getItem("traditore_pid");
   if (!id) {
@@ -861,12 +875,24 @@ function assignRolesAndItems(playersMap, traitorCount) {
 // NAVIGAZIONE & RENDERING
 // ----------------------------------------------------------------------------
 function switchScreen(screenName) {
-  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  document.querySelectorAll(".screen").forEach((s) => {
+    s.classList.remove("active");
+    s.classList.add("hidden");
+  });
 
-  if (screenName === "home" && el.homeScreen) el.homeScreen.classList.add("active");
-  if (screenName === "lobby" && el.lobbyScreen) el.lobbyScreen.classList.add("active");
-  if (screenName === "game" && el.gameScreen) el.gameScreen.classList.add("active");
-  if (screenName === "dawn" && el.dawnScreen) el.dawnScreen.classList.add("active");
+  const target =
+    screenName === "home" ? el.homeScreen :
+    screenName === "lobby" ? el.lobbyScreen :
+    screenName === "briefing" ? el.briefingCard :
+    screenName === "dawn" ? el.dawnScreen :
+    screenName === "voting" ? el.gameScreen :
+    screenName === "gameover" ? el.gameOverCard :
+    null;
+
+  if (target) {
+    target.classList.remove("hidden");
+    target.classList.add("active");
+  }
 }
 
 function renderRoom() {
@@ -875,6 +901,7 @@ function renderRoom() {
     stopDawnTimer();
     removeCalmPreludeView();
     resetGameOverFullscreen();
+    hideRoundTableScreen();
     state.lastPhaseKey = null;
     if (el.roomBadge) el.roomBadge.classList.add("hidden");
     if (el.exitRoomBtn) el.exitRoomBtn.classList.add("hidden");
@@ -894,17 +921,39 @@ function renderRoom() {
     stopDawnTimer();
     removeCalmPreludeView();
     resetGameOverFullscreen();
+    hideRoundTableScreen();
     state.lastPhaseKey = "lobby";
     switchScreen("lobby");
     renderLobby(room);
-  } else if (room.status === "playing" && room.phase === "dawn") {
-    resetGameOverFullscreen();
-    switchScreen("dawn");
-    renderDawnActions(room);
-  } else if (room.status === "playing" || room.status === "finished") {
+  } else if (room.status === "finished" || room.phase === "gameover") {
     stopDawnTimer();
     removeCalmPreludeView();
-    switchScreen("game");
+    hideRoundTableScreen();
+    injectRoundTableStyles();
+    switchScreen("gameover");
+    if (el.gameOverCard) {
+      el.gameOverCard.classList.remove("hidden");
+      el.gameOverCard.classList.add("active", "fullscreen-victory");
+    }
+    const players = Object.values(room.players || {});
+    renderGameOver(room, players);
+  } else if (room.status === "playing" && room.phase === "briefing") {
+    stopDawnTimer();
+    removeCalmPreludeView();
+    resetGameOverFullscreen();
+    hideRoundTableScreen();
+    switchScreen("briefing");
+    renderBriefing(room.players?.[state.playerId], Object.values(room.players || {}));
+  } else if (room.status === "playing" && room.phase === "dawn") {
+    resetGameOverFullscreen();
+    hideRoundTableScreen();
+    switchScreen("dawn");
+    renderDawnActions(room);
+  } else if (room.status === "playing") {
+    stopDawnTimer();
+    removeCalmPreludeView();
+    resetGameOverFullscreen();
+    switchScreen("voting");
     renderGame(room);
   }
 }
@@ -965,7 +1014,7 @@ function renderGame(room) {
 
   if (el.aliveCounter) el.aliveCounter.textContent = `Vivi: ${alivePlayers.length}/${players.length}`;
 
-  const phaseKey = `${room.status}:${room.round || 1}:${room.phase || "briefing"}`;
+  const phaseKey = `${room.status}:${room.round || 1}:${room.phase || "day"}`;
   if (state.lastPhaseKey && state.lastPhaseKey !== phaseKey) {
     state.selectedVoteId = null;
     triggerVisualEffect(el.phaseBanner, "phase-flash", 1400);
@@ -981,36 +1030,11 @@ function renderGame(room) {
   const isNight = room.phase === "night";
   if (el.phaseBanner) el.phaseBanner.classList.toggle("night-mode", isNight);
 
-  if (room.status === "finished") {
-    injectRoundTableStyles();
-    if (el.briefingCard) el.briefingCard.classList.add("hidden");
-    if (el.gameplayCard) el.gameplayCard.classList.add("hidden");
-    if (el.gameScreen) el.gameScreen.classList.remove("active");
-    if (el.gameOverCard) {
-      el.gameOverCard.classList.remove("hidden");
-      el.gameOverCard.classList.add("active", "fullscreen-victory");
-    }
-    renderGameOver(room, players);
-    return;
-  }
-
-  resetGameOverFullscreen();
-
-  if (room.phase === "briefing") {
-    if (el.briefingCard) {
-      el.briefingCard.classList.remove("hidden");
-      el.briefingCard.classList.add("active");
-    }
-    if (el.gameplayCard) el.gameplayCard.classList.add("hidden");
-    if (el.phaseKicker) el.phaseKicker.textContent = `TURNO ${room.round || 1} • BRIEFING`;
-    if (el.phaseTitle) el.phaseTitle.textContent = "Identità & Oggetti Segreti";
-    renderBriefing(me, players);
-    return;
-  }
-
-  if (el.briefingCard) el.briefingCard.classList.remove("active");
   if (el.gameplayCard) el.gameplayCard.classList.remove("hidden");
-  if (el.gameScreen) el.gameScreen.classList.add("active");
+  if (el.gameScreen) {
+    el.gameScreen.classList.remove("hidden");
+    el.gameScreen.classList.add("active");
+  }
 
   document.querySelectorAll(".round-num").forEach((node) => {
     node.textContent = String(room.round || 1);
@@ -2128,6 +2152,7 @@ async function leaveRoom() {
   stopDawnTimer();
   removeCalmPreludeView();
   resetGameOverFullscreen();
+  hideRoundTableScreen();
   const room = state.roomData;
   const code = state.roomCode;
 
