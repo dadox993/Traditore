@@ -219,6 +219,11 @@ const SFX = {
     playTone(659.25, 0.18, "sine", 0.06, 0.14);
     playTone(783.99, 0.26, "sine", 0.07, 0.28);
   },
+  preludeEnd: () => {
+    playTone(392.0, 0.16, "sine", 0.065, 0);
+    playTone(493.88, 0.18, "triangle", 0.065, 0.12);
+    playTone(587.33, 0.28, "sine", 0.075, 0.24);
+  },
   exile: () => {
     playTone(311.13, 0.18, "sawtooth", 0.06, 0);
     playTone(233.08, 0.26, "sawtooth", 0.06, 0.16);
@@ -311,43 +316,35 @@ function injectFullscreenVictoryStyles() {
 
     .calm-prelude-card {
       text-align: center;
-      padding: 28px 20px;
+      padding: 32px 22px;
       border-radius: 18px;
-      background: rgba(24, 18, 34, 0.72);
+      background: rgba(24, 18, 34, 0.78);
       border: 1px solid rgba(242, 196, 78, 0.24);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
-      animation: calmPreludeFadeIn 0.75s ease forwards;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+      animation: calmPreludeFadeIn 0.8s ease forwards;
+    }
+
+    .calm-prelude-card.fading-out {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
     }
 
     .calm-prelude-quote {
-      font-size: 1.15rem;
-      line-height: 1.6;
+      font-size: 1.18rem;
+      line-height: 1.65;
       color: #f6efe2;
       font-style: italic;
-      margin: 12px 0 20px;
-    }
-
-    .calm-prelude-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      overflow: hidden;
-      margin-bottom: 14px;
-    }
-
-    .calm-prelude-bar {
-      height: 100%;
-      width: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #d4a843, #ffe699);
-      transition: width 0.12s linear;
+      margin: 14px 0 24px;
     }
 
     @keyframes calmPreludeFadeIn {
       from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(10px);
       }
       to {
         opacity: 1;
@@ -444,6 +441,7 @@ const state = {
   dawnPreludeDoneRound: null,
   dawnPreludeStartedAt: null,
   dawnPreludeInterval: null,
+  dawnPreludeTransitioning: false,
   dawnSelectedTargetId: null,
   dawnActionDoneRound: null,
   dawnSpyResult: null,
@@ -555,6 +553,7 @@ function stopDawnTimer() {
 
 function removeCalmPreludeView() {
   stopDawnPrelude();
+  state.dawnPreludeTransitioning = false;
   const preludeEl = document.getElementById("dawnCalmPreludeBox");
   if (preludeEl) {
     preludeEl.remove();
@@ -878,15 +877,30 @@ function renderGame(room) {
 }
 
 // ----------------------------------------------------------------------------
-// SCHERMATA D'ATTESA NEUTRA PRIMA DELLE AZIONI
+// SCHERMATA D'ATTESA NEUTRA PRIMA DELLE AZIONI (40s, NO BARRA, DISSOLVENZA + AUDIO)
 // ----------------------------------------------------------------------------
 function completeDawnPrelude(room, roundNum) {
+  if (state.dawnPreludeTransitioning) return;
+  state.dawnPreludeTransitioning = true;
   stopDawnPrelude();
-  state.dawnPreludeDoneRound = roundNum;
-  state.dawnPreludeStartedAt = null;
-  removeCalmPreludeView();
-  if (room) {
-    renderDawnActions(room);
+  SFX.preludeEnd();
+
+  const preludeBox = document.getElementById("dawnCalmPreludeBox");
+  const finalizeTransition = () => {
+    state.dawnPreludeDoneRound = roundNum;
+    state.dawnPreludeStartedAt = null;
+    state.dawnPreludeTransitioning = false;
+    removeCalmPreludeView();
+    if (room) {
+      renderDawnActions(room);
+    }
+  };
+
+  if (preludeBox) {
+    preludeBox.classList.add("fading-out");
+    setTimeout(finalizeTransition, 650);
+  } else {
+    finalizeTransition();
   }
 }
 
@@ -908,7 +922,7 @@ function renderDawnCalmPrelude(room, roundNum) {
     el.dawnTimerText.textContent = "";
   }
   if (el.dawnTimerFill) {
-    el.dawnTimerFill.style.width = "100%";
+    el.dawnTimerFill.style.width = "0%";
   }
 
   const hostScreen = el.dawnScreen || document.getElementById("screen-dawn-actions");
@@ -922,9 +936,6 @@ function renderDawnCalmPrelude(room, roundNum) {
     preludeBox.innerHTML = `
       <div class="eyebrow">SILENZIO DEL REGNO</div>
       <p class="calm-prelude-quote">“È il momento prima della notte, dove tutto può accadere. Tieni gli occhi aperti”</p>
-      <div class="calm-prelude-track">
-        <div id="dawnPreludeProgressBar" class="calm-prelude-bar"></div>
-      </div>
       <button id="skipDawnPreludeBtn" type="button" class="btn btn-outline btn-sm">Prosegui</button>
     `;
     hostScreen.appendChild(preludeBox);
@@ -942,19 +953,15 @@ function renderDawnCalmPrelude(room, roundNum) {
     state.dawnPreludeStartedAt = Date.now();
   }
 
-  const preludeDurationMs = 4200;
+  const preludeDurationMs = 40000;
   stopDawnPrelude();
   state.dawnPreludeInterval = setInterval(() => {
+    if (state.dawnPreludeTransitioning) return;
     const elapsed = Date.now() - state.dawnPreludeStartedAt;
-    const remainingRatio = Math.max(0, 1 - elapsed / preludeDurationMs);
-    const bar = document.getElementById("dawnPreludeProgressBar");
-    if (bar) {
-      bar.style.width = `${remainingRatio * 100}%`;
-    }
     if (elapsed >= preludeDurationMs) {
       completeDawnPrelude(state.roomData || room, roundNum);
     }
-  }, 80);
+  }, 150);
 }
 
 // ----------------------------------------------------------------------------
@@ -974,6 +981,7 @@ function renderDawnActions(room) {
     state.dawnSpyResult = null;
     state.dawnQuizChoiceId = null;
     state.dawnAdvancing = false;
+    state.dawnPreludeTransitioning = false;
     state.dawnPreludeStartedAt = Date.now();
     SFX.dawn();
   }
@@ -1598,6 +1606,7 @@ async function createRoom() {
   state.selectedVoteId = null;
   state.dawnPreludeDoneRound = null;
   state.dawnPreludeStartedAt = null;
+  state.dawnPreludeTransitioning = false;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
@@ -1663,6 +1672,7 @@ async function joinRoom() {
   state.selectedVoteId = null;
   state.dawnPreludeDoneRound = null;
   state.dawnPreludeStartedAt = null;
+  state.dawnPreludeTransitioning = false;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
@@ -1716,6 +1726,7 @@ async function startGame() {
   state.selectedVoteId = null;
   state.dawnPreludeDoneRound = null;
   state.dawnPreludeStartedAt = null;
+  state.dawnPreludeTransitioning = false;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
   resetGameOverFullscreen();
