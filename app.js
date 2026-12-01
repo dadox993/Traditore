@@ -958,7 +958,7 @@ function renderDawnCalmPrelude(room, roundNum) {
 }
 
 // ----------------------------------------------------------------------------
-// AZIONI SEGRETE (#screen-dawn-actions)
+// AZIONI SEGRETE (#screen-dawn-actions) — COMPLETAMENTE ANONIME
 // ----------------------------------------------------------------------------
 function renderDawnActions(room) {
   const players = Object.values(room.players || {});
@@ -990,12 +990,10 @@ function renderDawnActions(room) {
   const actionAlreadyDone = state.dawnActionDoneRound === roundNum;
 
   if (el.dawnStepEyebrow) {
-    el.dawnStepEyebrow.textContent = `ROUND ${roundNum} • AZIONI SEGRETE`;
+    el.dawnStepEyebrow.textContent = `ROUND ${roundNum} • IN ATTESA DELL'ALBA`;
   }
   if (el.dawnStepTitle) {
-    el.dawnStepTitle.textContent = actor
-      ? `${actor.name} compie una mossa nell'ombra...`
-      : "Il regno entra nella fase delle azioni...";
+    el.dawnStepTitle.textContent = "Qualcuno compie una mossa nell'ombra...";
   }
 
   startDawnTimer(room, roundNum, isHost);
@@ -1059,8 +1057,8 @@ function renderDawnActions(room) {
         (actionType.id === "shuffle" || Boolean(state.dawnSelectedTargetId));
       el.dawnPrimaryActionBtn.disabled = !canConfirm;
       el.dawnPrimaryActionBtn.textContent = actionAlreadyDone
-        ? "Azione completata — Attendi la votazione..."
-        : "Conferma Azione";
+        ? "Mossa compiuta in silenzio..."
+        : "Conferma Mossa Segreta";
     }
   } else {
     if (el.dawnActiveActorView) el.dawnActiveActorView.classList.add("hidden");
@@ -1200,8 +1198,6 @@ async function confirmDawnSecretAction() {
   const targetId = state.dawnSelectedTargetId;
   const targetPlayer = targetId ? playersMap[targetId] : null;
 
-  let logText = null;
-
   if (actionType.id === "steal" && targetPlayer) {
     const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
       ? [...targetPlayer.items]
@@ -1210,7 +1206,6 @@ async function confirmDawnSecretAction() {
     actorItems.unshift(stolenItem);
     playersMap[targetId] = { ...targetPlayer, items: targetItems };
     playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
-    logText = "Un oggetto è sparito da un possessore nell'ombra...";
   } else if (actionType.id === "swap" && targetPlayer) {
     const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
       ? [...targetPlayer.items]
@@ -1221,7 +1216,6 @@ async function confirmDawnSecretAction() {
     targetItems[0] = myFirst;
     playersMap[targetId] = { ...targetPlayer, items: targetItems };
     playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
-    logText = "Due oggetti si sono scambiati mano in segreto...";
   } else if (actionType.id === "shuffle") {
     const aliveIds = alivePlayers.map((p) => p.id);
     const primaryPool = shuffleArray(
@@ -1235,20 +1229,11 @@ async function confirmDawnSecretAction() {
       list[0] = primaryPool[idx];
       playersMap[id] = { ...playersMap[id], items: list };
     });
-    logText = "Gli oggetti principali sono stati rimescolati nel castello.";
   } else if (actionType.id === "spy" && targetPlayer) {
     state.dawnSpyResult = buildSpyExclusiveClue(targetPlayer, roundNum, room);
-    logText = "Qualcuno ha scrutato nell'ombra durante la fase azioni...";
   }
 
   state.dawnActionDoneRound = roundNum;
-
-  const msgs = Array.isArray(room.messages)
-    ? [...room.messages]
-    : Object.values(room.messages || {});
-  if (logText) {
-    msgs.push({ text: logText, system: true, ts: Date.now() });
-  }
 
   const prevLog = room.dawnActionsLog || {};
   const prevRoundLog = prevLog[roundNum] || {};
@@ -1266,10 +1251,9 @@ async function confirmDawnSecretAction() {
 
   await rtdbUpdate(rtdbRef(db, `rooms/${room.code}`), {
     players: playersMap,
-    messages: msgs,
     dawnActionsLog: updatedDawnLog
   });
-  showToast("Azione completata.");
+  showToast("Mossa compiuta in segreto.");
   renderDawnActions(room);
 }
 
