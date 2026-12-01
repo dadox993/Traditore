@@ -237,7 +237,7 @@ const el = {
   phaseTitle: document.getElementById("phaseTitle"),
   aliveCounter: document.getElementById("aliveCounter"),
   briefingCard: document.getElementById("screen-role") || document.getElementById("briefingCard"),
-  revealCover: document.getElementById("revealCover"),
+  revealCover: document.getElementById("revealCover") || document.querySelector("#secretRoleCard .secret-card-front"),
   revealIdentityBtn: document.getElementById("revealIdentityBtn"),
   identityRevealedBox: document.getElementById("secretRoleBack") || document.getElementById("identityRevealedBox"),
   myCharacterImg: document.getElementById("myCharacterImg"),
@@ -532,14 +532,18 @@ function renderGame(room) {
 function renderBriefing(me, players) {
   if (!me) return;
 
+  const frontEl = el.revealCover || document.querySelector("#secretRoleCard .secret-card-front");
+  const cardEl = document.getElementById("secretRoleCard");
+
   if (!state.identityRevealed) {
-    if (el.revealCover) el.revealCover.classList.remove("hidden");
+    if (frontEl) frontEl.classList.remove("hidden");
     if (el.identityRevealedBox) el.identityRevealedBox.classList.add("hidden");
     if (el.readyNextPhaseBtn) el.readyNextPhaseBtn.classList.add("hidden");
+    if (cardEl) cardEl.classList.remove("revealed-faithful", "revealed-traitor");
     return;
   }
 
-  if (el.revealCover) el.revealCover.classList.add("hidden");
+  if (frontEl) frontEl.classList.add("hidden");
   if (el.identityRevealedBox) el.identityRevealedBox.classList.remove("hidden");
   if (el.readyNextPhaseBtn) el.readyNextPhaseBtn.classList.remove("hidden");
 
@@ -550,6 +554,11 @@ function renderBriefing(me, players) {
   }
 
   const isTraitor = me.role === "traditore";
+  if (cardEl) {
+    cardEl.classList.remove("revealed-faithful", "revealed-traitor");
+    cardEl.classList.add(isTraitor ? "revealed-traitor" : "revealed-faithful");
+  }
+
   if (el.myCharacterName) el.myCharacterName.textContent = charInfo.name;
   if (el.myFactionBadge) {
     el.myFactionBadge.textContent = isTraitor ? "TRADITORE" : "FEDELE";
@@ -563,24 +572,40 @@ function renderBriefing(me, players) {
       : "Indaga, confrontati con gli altri giocatori e vota per esiliare i Traditori.";
   }
 
-  if (el.myItemsContainer) {
-    el.myItemsContainer.innerHTML = "";
-    (me.items || []).forEach((item, index) => {
-      const isBonus = isTraitor && index > 0;
-      const card = document.createElement("div");
-      card.className = `item-reveal-card${isBonus ? " cover-item-card" : ""}`;
-      card.innerHTML = `
-        <div class="item-thumb-box">
-          <img src="${escapeAttr(item.img)}" alt="${escapeAttr(item.name)}" class="avatar-img" onerror="this.style.display='none';" />
-        </div>
-        <div class="item-reveal-info">
-          <span class="item-tag">${isBonus ? "EXTRA TRADITORE" : "OGGETTO ASSEGNATO"}</span>
-          <strong>${escapeHtml(item.name)}</strong>
-          <small>${escapeHtml(item.desc)}</small>
-        </div>
-      `;
-      el.myItemsContainer.appendChild(card);
-    });
+  const items = Array.isArray(me.items) && me.items.length > 0 ? me.items : [SECRET_ITEMS[0]];
+  const primaryItem = items[0];
+  const bonusItem = items[1] || null;
+
+  const itemImgBox = document.getElementById("initialItemImgBox");
+  const itemNameEl = document.getElementById("initialItemName");
+  const itemNoteEl = document.getElementById("initialItemNote");
+
+  if (itemImgBox && primaryItem) {
+    itemImgBox.innerHTML = `<img src="${escapeAttr(primaryItem.img)}" alt="${escapeAttr(primaryItem.name)}" class="avatar-img" onerror="this.style.display='none';" />`;
+  }
+  if (itemNameEl && primaryItem) {
+    itemNameEl.textContent = primaryItem.name;
+  }
+  if (itemNoteEl && primaryItem) {
+    itemNoteEl.textContent = primaryItem.desc;
+  }
+
+  const coverBox = document.getElementById("coverItemBox");
+  const coverImgBox = document.getElementById("coverItemImgBox");
+  const coverNameEl = document.getElementById("coverItemName");
+
+  if (coverBox) {
+    if (isTraitor && bonusItem) {
+      coverBox.classList.remove("hidden");
+      if (coverImgBox) {
+        coverImgBox.innerHTML = `<img src="${escapeAttr(bonusItem.img)}" alt="${escapeAttr(bonusItem.name)}" class="avatar-img" onerror="this.style.display='none';" />`;
+      }
+      if (coverNameEl) {
+        coverNameEl.textContent = bonusItem.name;
+      }
+    } else {
+      coverBox.classList.add("hidden");
+    }
   }
 
   const readyCount = players.filter((p) => p.readyForDay).length;
@@ -1185,7 +1210,7 @@ if (el.revealIdentityBtn) {
 }
 
 const secretCardEl = document.getElementById("secretRoleCard");
-if (secretCardEl && !state.identityRevealed) {
+if (secretCardEl) {
   secretCardEl.addEventListener("click", () => {
     if (!state.identityRevealed) {
       SFX.reveal();
