@@ -110,16 +110,8 @@ const SECRET_ITEMS = [
   { id: "stivali", name: "Stivali", img: "stivali.jpg", emoji: "🥾", desc: "Permettono di muoversi silenziosamente e senza lasciare impronte." }
 ];
 
-const TRAITOR_BONUS_ITEM = {
-  id: "coltello_reliquia",
-  name: "Pugnale del Traditore",
-  img: "coltello.jpg",
-  emoji: "🗡️",
-  desc: "Reliquia extra del Traditore: affila l'azione notturna e semina sospetti."
-};
-
 // ----------------------------------------------------------------------------
-// AZIONI SEGRETE DELL'ALBA & QUIZ DEL REGNO
+// AZIONI SEGRETE & QUIZ DEL REGNO
 // ----------------------------------------------------------------------------
 const DAWN_ACTION_TYPES = [
   {
@@ -147,7 +139,7 @@ const DAWN_ACTION_TYPES = [
     id: "spy",
     label: "Spionaggio",
     badge: "🔭",
-    title: "Spionaggio all'Alba",
+    title: "Spionaggio",
     instruction: "Scegli un giocatore vivo: scoprirai solo se ha compiuto un'azione (e quale) oppure solo l'oggetto che ha in mano."
   }
 ];
@@ -248,6 +240,7 @@ const state = {
   identityRevealed: false,
   unsubscribeRoom: null,
   lastPhaseKey: null,
+  selectedVoteId: null,
   dawnSelectedTargetId: null,
   dawnActionDoneRound: null,
   dawnSpyResult: null,
@@ -300,6 +293,8 @@ const el = {
   gameplayCard: document.getElementById("gameplayCard"),
   tableStage: document.getElementById("tableStage"),
   tablePlayersGrid: document.getElementById("votingGrid") || document.getElementById("tablePlayersGrid"),
+  confirmVoteBtn: document.getElementById("confirmVoteBtn"),
+  voteProgressText: document.getElementById("voteProgressText"),
   actionPanel: document.getElementById("actionPanel"),
   chatMessages: document.getElementById("generalChatMessages") || document.getElementById("chatMessages"),
   chatForm: document.getElementById("chatForm"),
@@ -417,7 +412,7 @@ function getDawnConfigForRound(roundNum, alivePlayers) {
 }
 
 // ----------------------------------------------------------------------------
-// ASSEGNAZIONE RANDOM PERSONAGGI & OGGETTI (oggetto extra al Traditore)
+// ASSEGNAZIONE RANDOM PERSONAGGI & OGGETTI (alibi = oggetto normale, mai pugnale)
 // ----------------------------------------------------------------------------
 function assignRolesAndItems(playersMap, traitorCount) {
   const playerIds = Object.keys(playersMap);
@@ -430,7 +425,7 @@ function assignRolesAndItems(playersMap, traitorCount) {
   }
 
   const itemPool = [];
-  while (itemPool.length < playerIds.length) {
+  while (itemPool.length < playerIds.length * 2) {
     itemPool.push(...shuffleArray(SECRET_ITEMS));
   }
 
@@ -440,10 +435,12 @@ function assignRolesAndItems(playersMap, traitorCount) {
     const isTraitor = idx < actualTraitors;
     const assignedChar = charPool[idx];
     const baseItem = itemPool[idx];
-    const items = [baseItem];
+    const items = [{ ...baseItem }];
 
     if (isTraitor) {
-      items.push({ ...TRAITOR_BONUS_ITEM });
+      const alibiCandidate =
+        itemPool.find((it) => it.id !== baseItem.id) || SECRET_ITEMS.find((it) => it.id !== baseItem.id) || baseItem;
+      items.push({ ...alibiCandidate });
     }
 
     updatedPlayers[pid] = {
@@ -568,6 +565,7 @@ function renderGame(room) {
 
   const phaseKey = `${room.status}:${room.round || 1}:${room.phase || "briefing"}`;
   if (state.lastPhaseKey && state.lastPhaseKey !== phaseKey) {
+    state.selectedVoteId = null;
     triggerVisualEffect(el.phaseBanner, "phase-flash", 1400);
     if (room.phase === "night") {
       SFX.nightHit();
@@ -612,16 +610,20 @@ function renderGame(room) {
   if (el.gameplayCard) el.gameplayCard.classList.remove("hidden");
   if (el.gameScreen) el.gameScreen.classList.add("active");
 
+  document.querySelectorAll(".round-num").forEach((node) => {
+    node.textContent = String(room.round || 1);
+  });
+
   if (el.phaseKicker) el.phaseKicker.textContent = `TURNO ${room.round || 1} • ${isNight ? "NOTTE" : "GIORNO"}`;
   if (el.phaseTitle) el.phaseTitle.textContent = isNight ? "Ombre sul Conclave" : "Consiglio e Votazione";
 
-  renderTableSeats(players, isNight);
+  renderTableSeats(room, players, alivePlayers, me, isNight);
   renderActionPanel(room, me, alivePlayers, isNight);
   renderChat(room.messages || []);
 }
 
 // ----------------------------------------------------------------------------
-// AZIONI SEGRETE DELL'ALBA (#screen-dawn-actions)
+// AZIONI SEGRETE (#screen-dawn-actions)
 // ----------------------------------------------------------------------------
 function renderDawnActions(room) {
   const players = Object.values(room.players || {});
@@ -645,12 +647,12 @@ function renderDawnActions(room) {
   const actionAlreadyDone = state.dawnActionDoneRound === roundNum;
 
   if (el.dawnStepEyebrow) {
-    el.dawnStepEyebrow.textContent = `ALBA • ROUND ${roundNum} • AZIONI SEGRETE`;
+    el.dawnStepEyebrow.textContent = `ROUND ${roundNum} • AZIONI SEGRETE`;
   }
   if (el.dawnStepTitle) {
     el.dawnStepTitle.textContent = actor
       ? `${actor.name} compie una mossa nell'ombra...`
-      : "L'alba porta movimento tra gli oggetti...";
+      : "Il regno entra nella fase delle azioni...";
   }
 
   startDawnTimer(room, roundNum, isHost);
@@ -714,7 +716,7 @@ function renderDawnActions(room) {
         (actionType.id === "shuffle" || Boolean(state.dawnSelectedTargetId));
       el.dawnPrimaryActionBtn.disabled = !canConfirm;
       el.dawnPrimaryActionBtn.textContent = actionAlreadyDone
-        ? "Azione completata — Attendi l'alba..."
+        ? "Azione completata — Attendi la votazione..."
         : "Conferma Azione";
     }
   } else {
@@ -753,7 +755,7 @@ function renderDawnActions(room) {
 
     if (el.dawnQuizFeedback) {
       if (quizSubmitted) {
-        el.dawnQuizFeedback.textContent = "La tua risposta è stata annotata mentre il regno si risveglia.";
+        el.dawnQuizFeedback.textContent = "La tua risposta è stata annotata.";
         el.dawnQuizFeedback.classList.remove("hidden");
       } else {
         el.dawnQuizFeedback.classList.add("hidden");
@@ -865,7 +867,7 @@ async function confirmDawnSecretAction() {
     actorItems.unshift(stolenItem);
     playersMap[targetId] = { ...targetPlayer, items: targetItems };
     playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
-    logText = "All'alba un oggetto è sparito da un possessore nell'ombra...";
+    logText = "Un oggetto è sparito da un possessore nell'ombra...";
   } else if (actionType.id === "swap" && targetPlayer) {
     const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
       ? [...targetPlayer.items]
@@ -876,7 +878,7 @@ async function confirmDawnSecretAction() {
     targetItems[0] = myFirst;
     playersMap[targetId] = { ...targetPlayer, items: targetItems };
     playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
-    logText = "All'alba due oggetti si sono scambiati mano in segreto...";
+    logText = "Due oggetti si sono scambiati mano in segreto...";
   } else if (actionType.id === "shuffle") {
     const aliveIds = alivePlayers.map((p) => p.id);
     const primaryPool = shuffleArray(
@@ -890,10 +892,10 @@ async function confirmDawnSecretAction() {
       list[0] = primaryPool[idx];
       playersMap[id] = { ...playersMap[id], items: list };
     });
-    logText = "All'alba gli oggetti principali sono stati rimescolati nel castello.";
+    logText = "Gli oggetti principali sono stati rimescolati nel castello.";
   } else if (actionType.id === "spy" && targetPlayer) {
     state.dawnSpyResult = buildSpyExclusiveClue(targetPlayer, roundNum, room);
-    logText = "Qualcuno ha scrutato nell'ombra durante l'alba...";
+    logText = "Qualcuno ha scrutato nell'ombra durante la fase azioni...";
   }
 
   state.dawnActionDoneRound = roundNum;
@@ -924,7 +926,7 @@ async function confirmDawnSecretAction() {
     messages: msgs,
     dawnActionsLog: updatedDawnLog
   });
-  showToast("Azione dell'alba completata.");
+  showToast("Azione completata.");
   renderDawnActions(room);
 }
 
@@ -991,13 +993,13 @@ function renderBriefing(me, players) {
   if (el.myFactionHeading) el.myFactionHeading.textContent = isTraitor ? "SEI UN TRADITORE" : "SEI UN FEDELE";
   if (el.myFactionDesc) {
     el.myFactionDesc.textContent = isTraitor
-      ? "Elimina i Fedeli senza farti scoprire. Hai il Pugnale e un oggetto segreto extra."
+      ? "Elimina i Fedeli senza farti scoprire. Hai un oggetto alibi di copertura per il dibattito."
       : "Indaga, confrontati con gli altri giocatori e vota per esiliare i Traditori.";
   }
 
   const items = Array.isArray(me.items) && me.items.length > 0 ? me.items : [SECRET_ITEMS[0]];
   const primaryItem = items[0];
-  const bonusItem = items[1] || null;
+  const alibiItem = items[1] || null;
 
   const itemImgBox = document.getElementById("initialItemImgBox");
   const itemNameEl = document.getElementById("initialItemName");
@@ -1018,13 +1020,13 @@ function renderBriefing(me, players) {
   const coverNameEl = document.getElementById("coverItemName");
 
   if (coverBox) {
-    if (isTraitor && bonusItem) {
+    if (isTraitor && alibiItem) {
       coverBox.classList.remove("hidden");
       if (coverImgBox) {
-        coverImgBox.innerHTML = `<img src="${escapeAttr(bonusItem.img)}" alt="${escapeAttr(bonusItem.name)}" class="avatar-img" onerror="this.style.display='none';" />`;
+        coverImgBox.innerHTML = `<img src="${escapeAttr(alibiItem.img)}" alt="${escapeAttr(alibiItem.name)}" class="avatar-img" onerror="this.style.display='none';" />`;
       }
       if (coverNameEl) {
-        coverNameEl.textContent = bonusItem.name;
+        coverNameEl.textContent = alibiItem.name;
       }
     } else {
       coverBox.classList.add("hidden");
@@ -1039,102 +1041,150 @@ function renderBriefing(me, players) {
   }
 }
 
-function renderTableSeats(players, isNight) {
+function renderTableSeats(room, players, alivePlayers, me, isNight) {
   if (!el.tablePlayersGrid) return;
   el.tablePlayersGrid.innerHTML = "";
+
+  const alreadyVoted = Boolean(me?.votedFor);
+  const canVote = Boolean(!isNight && me && me.alive !== false && !alreadyVoted);
+
   players.forEach((p) => {
     const avatarSrc = getPlayerRealAvatar(p);
+    const isSelf = p.id === state.playerId;
+    const isDead = p.alive === false;
+    const isSelectable = Boolean(canVote && !isSelf && !isDead);
+    const isSelected = state.selectedVoteId === p.id;
+    const wasVotedByMe = me?.votedFor === p.id;
+
     const card = document.createElement("div");
-    card.className = `player-item${p.alive === false ? " dead" : ""}${p.id === state.playerId ? " me" : ""}`;
+    card.className = `player-item${isDead ? " dead" : ""}${isSelf ? " me" : ""}${isSelected ? " selected" : ""}`;
+    if (isSelectable) {
+      card.style.cursor = "pointer";
+    }
+
+    let badgeText = "In attesa";
+    if (isDead) {
+      badgeText = "Eliminato";
+    } else if (isNight) {
+      badgeText = "Notte";
+    } else if (wasVotedByMe || isSelected) {
+      badgeText = "✓ Scelto";
+    } else if (isSelectable) {
+      badgeText = "Vota";
+    }
+
     card.innerHTML = `
       <span class="player-left">
         <span class="player-avatar-slot">
           <img src="${escapeAttr(avatarSrc)}" alt="${escapeAttr(p.name)}" class="avatar-img" onerror="this.style.display='none';" />
         </span>
-        <span>${escapeHtml(p.name)}</span>
+        <span>${escapeHtml(p.name)}${isSelf ? " (Tu)" : ""}</span>
       </span>
-      <span class="pill">${p.alive === false ? "Eliminato" : isNight ? "Notte" : (p.votedFor ? "Votato" : "Vota")}</span>
+      <span class="pill">${escapeHtml(badgeText)}</span>
     `;
+
+    if (isSelectable) {
+      card.addEventListener("click", () => {
+        SFX.click();
+        state.selectedVoteId = p.id;
+        renderTableSeats(room, players, alivePlayers, me, isNight);
+        renderActionPanel(room, me, alivePlayers, isNight);
+      });
+    }
+
     el.tablePlayersGrid.appendChild(card);
   });
+
+  if (el.voteProgressText) {
+    const totalVoters = alivePlayers.length;
+    const votesCast = alivePlayers.filter((p) => Boolean(p.votedFor)).length;
+    el.voteProgressText.textContent = `Voti registrati: ${votesCast}/${totalVoters}`;
+  }
+
+  if (el.confirmVoteBtn) {
+    if (!isNight && me && me.alive !== false) {
+      el.confirmVoteBtn.classList.remove("hidden");
+      if (alreadyVoted) {
+        el.confirmVoteBtn.disabled = true;
+        el.confirmVoteBtn.textContent = "Voto Confermato";
+      } else {
+        el.confirmVoteBtn.disabled = !state.selectedVoteId;
+        el.confirmVoteBtn.textContent = state.selectedVoteId ? "Conferma Voto" : "Seleziona un giocatore";
+      }
+    } else {
+      el.confirmVoteBtn.disabled = true;
+    }
+  }
 }
 
 function renderActionPanel(room, me, alivePlayers, isNight) {
-  if (!el.actionPanel) return;
-  el.actionPanel.innerHTML = "";
+  const isHost = room.hostId === state.playerId;
 
-  if (!me || me.alive === false) {
-    el.actionPanel.innerHTML = `<p class="wait-note">Sei fuori dal gioco: puoi osservare l'andamento e scrivere in chat.</p>`;
+  if (el.actionPanel) {
+    el.actionPanel.innerHTML = "";
+    if (!me || me.alive === false) {
+      el.actionPanel.innerHTML = `<p class="wait-note">Sei fuori dal gioco: puoi osservare l'andamento e scrivere in chat.</p>`;
+    } else if (isNight) {
+      if (me.role === "traditore") {
+        const title = document.createElement("div");
+        title.className = "eyebrow";
+        title.textContent = me.nightTarget ? "Bersaglio notturno scelto" : "Scegli un bersaglio nella notte";
+        el.actionPanel.appendChild(title);
+
+        alivePlayers
+          .filter((p) => p.id !== state.playerId && p.role !== "traditore")
+          .forEach((target) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-danger btn-sm";
+            btn.style.width = "100%";
+            btn.style.marginTop = "8px";
+            btn.disabled = Boolean(me.nightTarget);
+            btn.textContent = `${target.name} ${me.nightTarget === target.id ? "🗡️ Colpito" : "• Colpisci"}`;
+            btn.addEventListener("click", () => selectNightTarget(target.id));
+            el.actionPanel.appendChild(btn);
+          });
+      } else {
+        el.actionPanel.innerHTML = `<p class="wait-note">È notte: resta in silenzio mentre il Traditore agisce nell'ombra...</p>`;
+      }
+    }
+  }
+
+  const votingCard = document.querySelector("#screen-voting .glass-panel");
+  if (!votingCard) return;
+
+  let hostControlBox = document.getElementById("hostPhaseAdvanceBox");
+  if (!hostControlBox) {
+    hostControlBox = document.createElement("div");
+    hostControlBox.id = "hostPhaseAdvanceBox";
+    hostControlBox.style.marginTop = "12px";
+    const chatBox = votingCard.querySelector(".general-chat-box");
+    if (chatBox) {
+      votingCard.insertBefore(hostControlBox, chatBox);
+    } else {
+      votingCard.appendChild(hostControlBox);
+    }
+  }
+
+  hostControlBox.innerHTML = "";
+  if (!isHost) {
+    hostControlBox.classList.add("hidden");
     return;
   }
 
-  const isHost = room.hostId === state.playerId;
-
+  hostControlBox.classList.remove("hidden");
+  const advBtn = document.createElement("button");
+  advBtn.type = "button";
+  advBtn.className = "btn btn-secondary btn-sm";
+  advBtn.style.width = "100%";
   if (!isNight) {
-    const title = document.createElement("div");
-    title.className = "eyebrow";
-    title.textContent = me.votedFor ? "Hai espresso il tuo voto" : "Vota chi esiliare";
-    el.actionPanel.appendChild(title);
-
-    alivePlayers
-      .filter((p) => p.id !== state.playerId)
-      .forEach((target) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-outline btn-sm";
-        btn.style.width = "100%";
-        btn.style.marginTop = "8px";
-        btn.disabled = Boolean(me.votedFor);
-        btn.textContent = `${target.name} ${me.votedFor === target.id ? "✓ Votato" : "• Vota"}`;
-        btn.addEventListener("click", () => castDayVote(target.id));
-        el.actionPanel.appendChild(btn);
-      });
-
-    if (isHost) {
-      const resolveBtn = document.createElement("button");
-      resolveBtn.type = "button";
-      resolveBtn.className = "btn btn-primary btn-sm";
-      resolveBtn.style.width = "100%";
-      resolveBtn.style.marginTop = "12px";
-      resolveBtn.textContent = "Chiudi Votazione e Passa alla Notte";
-      resolveBtn.addEventListener("click", () => resolveDayVotes());
-      el.actionPanel.appendChild(resolveBtn);
-    }
+    advBtn.textContent = "Chiudi Votazione e Passa alla Notte";
+    advBtn.addEventListener("click", () => resolveDayVotes());
   } else {
-    if (me.role === "traditore") {
-      const title = document.createElement("div");
-      title.className = "eyebrow";
-      title.textContent = me.nightTarget ? "Bersaglio notturno scelto" : "Scegli un bersaglio nella notte";
-      el.actionPanel.appendChild(title);
-
-      alivePlayers
-        .filter((p) => p.id !== state.playerId && p.role !== "traditore")
-        .forEach((target) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-danger btn-sm";
-          btn.style.width = "100%";
-          btn.style.marginTop = "8px";
-          btn.disabled = Boolean(me.nightTarget);
-          btn.textContent = `${target.name} ${me.nightTarget === target.id ? "🗡️ Colpito" : "• Colpisci"}`;
-          btn.addEventListener("click", () => selectNightTarget(target.id));
-          el.actionPanel.appendChild(btn);
-        });
-    } else {
-      el.actionPanel.innerHTML = `<p class="wait-note">È notte: resta in silenzio mentre il Traditore agisce nell'ombra...</p>`;
-    }
-
-    if (isHost) {
-      const dawnBtn = document.createElement("button");
-      dawnBtn.type = "button";
-      dawnBtn.className = "btn btn-primary btn-sm";
-      dawnBtn.style.width = "100%";
-      dawnBtn.style.marginTop = "12px";
-      dawnBtn.textContent = "Svela l'Alba e Avvia Nuovo Giorno";
-      dawnBtn.addEventListener("click", () => resolveNightAction());
-      el.actionPanel.appendChild(dawnBtn);
-    }
+    advBtn.textContent = "Svela l'Alba e Avvia Azioni";
+    advBtn.addEventListener("click", () => resolveNightAction());
   }
+  hostControlBox.appendChild(advBtn);
 }
 
 function renderChat(messagesList) {
@@ -1203,6 +1253,7 @@ async function createRoom() {
   state.playerName = name;
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
+  state.selectedVoteId = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
@@ -1263,6 +1314,7 @@ async function joinRoom() {
   state.playerName = name;
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
+  state.selectedVoteId = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
@@ -1309,6 +1361,7 @@ async function startGame() {
 
   hideError(el.lobbyError);
   state.identityRevealed = false;
+  state.selectedVoteId = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
@@ -1352,19 +1405,21 @@ async function markReadyForDay() {
   if (allReady && latestRoom.phase === "briefing") {
     SFX.dawn();
     await rtdbUpdate(rtdbRef(db, `rooms/${room.code}`), {
-      phase: "day"
+      phase: "dawn",
+      dawnStartedAt: Date.now()
     });
   }
 }
 
 async function castDayVote(targetId) {
-  SFX.vote();
   const room = state.roomData;
-  if (!room || room.phase !== "day") return;
+  if (!room || room.phase !== "day" || !targetId) return;
 
+  SFX.vote();
   await rtdbUpdate(rtdbRef(db, `rooms/${room.code}/players/${state.playerId}`), {
     votedFor: targetId
   });
+  state.selectedVoteId = null;
   showToast("Voto registrato.");
 }
 
@@ -1558,6 +1613,7 @@ async function leaveRoom() {
   state.roomCode = null;
   state.roomData = null;
   state.identityRevealed = false;
+  state.selectedVoteId = null;
   renderRoom();
 }
 
@@ -1585,6 +1641,13 @@ if (el.joinRoomBtn) el.joinRoomBtn.addEventListener("click", joinRoom);
 if (el.startGameBtn) el.startGameBtn.addEventListener("click", startGame);
 if (el.playAgainBtn) el.playAgainBtn.addEventListener("click", startGame);
 if (el.exitRoomBtn) el.exitRoomBtn.addEventListener("click", leaveRoom);
+
+if (el.confirmVoteBtn) {
+  el.confirmVoteBtn.addEventListener("click", async () => {
+    if (!state.selectedVoteId) return;
+    await castDayVote(state.selectedVoteId);
+  });
+}
 
 if (el.dawnPrimaryActionBtn) {
   el.dawnPrimaryActionBtn.addEventListener("click", confirmDawnSecretAction);
