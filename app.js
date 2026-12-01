@@ -110,6 +110,15 @@ const SECRET_ITEMS = [
   { id: "stivali", name: "Stivali", img: "stivali.jpg", emoji: "🥾", desc: "Permettono di muoversi silenziosamente e senza lasciare impronte." }
 ];
 
+// Arma sempre assegnata al Traditore
+const TRAITOR_KNIFE_ITEM = {
+  id: "coltello",
+  name: "Coltello",
+  img: "coltello.jpg",
+  emoji: "🗡️",
+  desc: "L'arma del Traditore: letale nell'ombra e sempre nella tua dotazione."
+};
+
 // ----------------------------------------------------------------------------
 // AZIONI SEGRETE & QUIZ DEL REGNO
 // ----------------------------------------------------------------------------
@@ -214,6 +223,12 @@ const SFX = {
     playTone(311.13, 0.18, "sawtooth", 0.06, 0);
     playTone(233.08, 0.26, "sawtooth", 0.06, 0.16);
   },
+  victory: () => {
+    playTone(523.25, 0.16, "triangle", 0.08, 0);
+    playTone(659.25, 0.16, "triangle", 0.08, 0.13);
+    playTone(783.99, 0.2, "triangle", 0.09, 0.26);
+    playTone(1046.5, 0.36, "sine", 0.09, 0.42);
+  },
   chat: () => playTone(680, 0.06, "sine", 0.03)
 };
 
@@ -228,6 +243,190 @@ function triggerVisualEffect(targetEl, className, duration = 900) {
   }, duration);
 }
 
+function injectFullscreenVictoryStyles() {
+  if (document.getElementById("traditore-victory-fx-style")) return;
+  const style = document.createElement("style");
+  style.id = "traditore-victory-fx-style";
+  style.textContent = `
+    #screen-gameover.fullscreen-victory {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 95 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 24px 16px 40px !important;
+      overflow-y: auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      background: radial-gradient(circle at top, rgba(212, 168, 67, 0.22), rgba(14, 11, 20, 0.97) 62%) !important;
+      animation: victoryScreenEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    #screen-gameover.fullscreen-victory.victory-traitors {
+      background: radial-gradient(circle at top, rgba(190, 32, 56, 0.34), rgba(12, 8, 16, 0.98) 65%) !important;
+    }
+
+    #screen-gameover.fullscreen-victory.victory-faithful {
+      background: radial-gradient(circle at top, rgba(242, 196, 78, 0.32), rgba(14, 14, 24, 0.98) 65%) !important;
+    }
+
+    #screen-gameover.fullscreen-victory > * {
+      width: 100%;
+      max-width: 520px;
+      position: relative;
+      z-index: 2;
+    }
+
+    #screen-gameover.fullscreen-victory #winnerHeadline,
+    #screen-gameover.fullscreen-victory .winner-headline {
+      animation: victoryTitlePop 0.7s cubic-bezier(0.18, 1.35, 0.35, 1) both;
+      text-shadow: 0 0 24px rgba(242, 196, 78, 0.45);
+    }
+
+    #screen-gameover.fullscreen-victory.victory-traitors #winnerHeadline,
+    #screen-gameover.fullscreen-victory.victory-traitors .winner-headline {
+      color: #ff6b81;
+      text-shadow: 0 0 26px rgba(255, 71, 102, 0.65);
+    }
+
+    .victory-fx-layer {
+      position: fixed !important;
+      inset: 0 !important;
+      pointer-events: none !important;
+      z-index: 1 !important;
+      overflow: hidden !important;
+    }
+
+    .victory-spark {
+      position: absolute;
+      top: -12%;
+      border-radius: 999px;
+      opacity: 0;
+      animation: victorySparkFall var(--fall-dur, 2.8s) linear var(--fall-delay, 0s) infinite;
+    }
+
+    .calm-prelude-card {
+      text-align: center;
+      padding: 28px 20px;
+      border-radius: 18px;
+      background: rgba(24, 18, 34, 0.72);
+      border: 1px solid rgba(242, 196, 78, 0.24);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+      animation: calmPreludeFadeIn 0.75s ease forwards;
+    }
+
+    .calm-prelude-quote {
+      font-size: 1.15rem;
+      line-height: 1.6;
+      color: #f6efe2;
+      font-style: italic;
+      margin: 12px 0 20px;
+    }
+
+    .calm-prelude-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .calm-prelude-bar {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d4a843, #ffe699);
+      transition: width 0.12s linear;
+    }
+
+    @keyframes calmPreludeFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes victoryScreenEnter {
+      0% {
+        opacity: 0;
+        transform: scale(0.94);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes victoryTitlePop {
+      0% {
+        opacity: 0;
+        transform: scale(0.72) translateY(14px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes victorySparkFall {
+      0% {
+        transform: translateY(-10vh) translateX(0) rotate(0deg) scale(0.7);
+        opacity: 0;
+      }
+      15% {
+        opacity: 0.95;
+      }
+      85% {
+        opacity: 0.85;
+      }
+      100% {
+        transform: translateY(105vh) translateX(var(--drift-x, 24px)) rotate(320deg) scale(1.15);
+        opacity: 0;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function renderVictorySparks(isTraitorsWin) {
+  if (!el.gameOverCard) return;
+  let layer = el.gameOverCard.querySelector(".victory-fx-layer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "victory-fx-layer";
+    el.gameOverCard.prepend(layer);
+  }
+  layer.innerHTML = "";
+
+  const palette = isTraitorsWin
+    ? ["#ff4d6d", "#c9184a", "#ff8fa3", "#e0aaff"]
+    : ["#ffd166", "#f4a261", "#ffe66d", "#ffffff"];
+
+  for (let i = 0; i < 24; i++) {
+    const spark = document.createElement("span");
+    spark.className = "victory-spark";
+    const size = 6 + (i % 7);
+    spark.style.width = `${size}px`;
+    spark.style.height = `${size * (i % 2 === 0 ? 1.4 : 1)}px`;
+    spark.style.left = `${(i * 4.3) % 98}%`;
+    spark.style.background = palette[i % palette.length];
+    spark.style.boxShadow = `0 0 10px ${palette[i % palette.length]}`;
+    spark.style.setProperty("--fall-dur", `${2.1 + (i % 5) * 0.45}s`);
+    spark.style.setProperty("--fall-delay", `${(i % 8) * 0.22}s`);
+    spark.style.setProperty("--drift-x", `${(i % 2 === 0 ? 1 : -1) * (14 + (i % 5) * 8)}px`);
+    layer.appendChild(spark);
+  }
+}
+
 // ----------------------------------------------------------------------------
 // STATO LOCALE & ELEMENTI DOM
 // ----------------------------------------------------------------------------
@@ -240,7 +439,11 @@ const state = {
   identityRevealed: false,
   unsubscribeRoom: null,
   lastPhaseKey: null,
+  victorySoundPlayed: false,
   selectedVoteId: null,
+  dawnPreludeDoneRound: null,
+  dawnPreludeStartedAt: null,
+  dawnPreludeInterval: null,
   dawnSelectedTargetId: null,
   dawnActionDoneRound: null,
   dawnSpyResult: null,
@@ -336,10 +539,35 @@ function hideOverlay() {
   }
 }
 
+function stopDawnPrelude() {
+  if (state.dawnPreludeInterval) {
+    clearInterval(state.dawnPreludeInterval);
+    state.dawnPreludeInterval = null;
+  }
+}
+
 function stopDawnTimer() {
   if (state.dawnTimerInterval) {
     clearInterval(state.dawnTimerInterval);
     state.dawnTimerInterval = null;
+  }
+}
+
+function removeCalmPreludeView() {
+  stopDawnPrelude();
+  const preludeEl = document.getElementById("dawnCalmPreludeBox");
+  if (preludeEl) {
+    preludeEl.remove();
+  }
+}
+
+function resetGameOverFullscreen() {
+  state.victorySoundPlayed = false;
+  if (el.gameOverCard) {
+    el.gameOverCard.classList.remove("active", "fullscreen-victory", "victory-traitors", "victory-faithful");
+    el.gameOverCard.classList.add("hidden");
+    const layer = el.gameOverCard.querySelector(".victory-fx-layer");
+    if (layer) layer.innerHTML = "";
   }
 }
 
@@ -397,10 +625,33 @@ function getCharacterById(charId) {
   return CHARACTER_ROSTER.find((c) => c.id === charId) || CHARACTER_ROSTER[0];
 }
 
+function getLobbyAvatarForPlayer(seedStr, existingPlayersMap = {}) {
+  const usedImgs = new Set(
+    Object.values(existingPlayersMap || {})
+      .map((p) => p?.lobbyAvatarImg)
+      .filter(Boolean)
+  );
+  const candidates = CHARACTER_ROSTER.map((c) => c.img);
+  const unused = candidates.filter((img) => !usedImgs.has(img));
+  const pool = unused.length > 0 ? unused : candidates;
+
+  let hash = 0;
+  const s = String(seedStr || "");
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return pool[hash % pool.length];
+}
+
 function getPlayerRealAvatar(player) {
-  if (player?.avatarImg) return player.avatarImg;
-  const charInfo = getCharacterById(player?.characterId);
-  return charInfo.img;
+  if (!player) return CHARACTER_ROSTER[0].img;
+  if (!player.characterId) {
+    return player.lobbyAvatarImg || getLobbyAvatarForPlayer(player.id);
+  }
+  if (player.id === state.playerId && !state.identityRevealed && player.lobbyAvatarImg) {
+    return player.lobbyAvatarImg;
+  }
+  return player.avatarImg || getCharacterById(player.characterId).img;
 }
 
 function getDawnConfigForRound(roundNum, alivePlayers) {
@@ -412,7 +663,8 @@ function getDawnConfigForRound(roundNum, alivePlayers) {
 }
 
 // ----------------------------------------------------------------------------
-// ASSEGNAZIONE RANDOM PERSONAGGI & OGGETTI (alibi = oggetto normale, mai pugnale)
+// ASSEGNAZIONE RANDOM PERSONAGGI & OGGETTI
+// Traditore: sempre Coltello come oggetto assegnato + oggetto random come alibi
 // ----------------------------------------------------------------------------
 function assignRolesAndItems(playersMap, traitorCount) {
   const playerIds = Object.keys(playersMap);
@@ -434,14 +686,11 @@ function assignRolesAndItems(playersMap, traitorCount) {
   shuffledIds.forEach((pid, idx) => {
     const isTraitor = idx < actualTraitors;
     const assignedChar = charPool[idx];
-    const baseItem = itemPool[idx];
-    const items = [{ ...baseItem }];
+    const randomItem = itemPool[idx];
 
-    if (isTraitor) {
-      const alibiCandidate =
-        itemPool.find((it) => it.id !== baseItem.id) || SECRET_ITEMS.find((it) => it.id !== baseItem.id) || baseItem;
-      items.push({ ...alibiCandidate });
-    }
+    const items = isTraitor
+      ? [{ ...TRAITOR_KNIFE_ITEM }, { ...randomItem }]
+      : [{ ...randomItem }];
 
     updatedPlayers[pid] = {
       ...updatedPlayers[pid],
@@ -477,6 +726,8 @@ function renderRoom() {
   const room = state.roomData;
   if (!room) {
     stopDawnTimer();
+    removeCalmPreludeView();
+    resetGameOverFullscreen();
     state.lastPhaseKey = null;
     if (el.roomBadge) el.roomBadge.classList.add("hidden");
     if (el.exitRoomBtn) el.exitRoomBtn.classList.add("hidden");
@@ -494,14 +745,18 @@ function renderRoom() {
 
   if (room.status === "lobby") {
     stopDawnTimer();
+    removeCalmPreludeView();
+    resetGameOverFullscreen();
     state.lastPhaseKey = "lobby";
     switchScreen("lobby");
     renderLobby(room);
   } else if (room.status === "playing" && room.phase === "dawn") {
+    resetGameOverFullscreen();
     switchScreen("dawn");
     renderDawnActions(room);
   } else if (room.status === "playing" || room.status === "finished") {
     stopDawnTimer();
+    removeCalmPreludeView();
     switchScreen("game");
     renderGame(room);
   }
@@ -580,19 +835,19 @@ function renderGame(room) {
   if (el.phaseBanner) el.phaseBanner.classList.toggle("night-mode", isNight);
 
   if (room.status === "finished") {
+    injectFullscreenVictoryStyles();
     if (el.briefingCard) el.briefingCard.classList.add("hidden");
     if (el.gameplayCard) el.gameplayCard.classList.add("hidden");
+    if (el.gameScreen) el.gameScreen.classList.remove("active");
     if (el.gameOverCard) {
       el.gameOverCard.classList.remove("hidden");
-      el.gameOverCard.classList.add("active");
+      el.gameOverCard.classList.add("active", "fullscreen-victory");
     }
-    if (el.phaseKicker) el.phaseKicker.textContent = "PARTITA CONCLUSA";
-    if (el.phaseTitle) el.phaseTitle.textContent = "Verdetto del Conclave";
     renderGameOver(room, players);
     return;
   }
 
-  if (el.gameOverCard) el.gameOverCard.classList.remove("active");
+  resetGameOverFullscreen();
 
   if (room.phase === "briefing") {
     if (el.briefingCard) {
@@ -623,6 +878,86 @@ function renderGame(room) {
 }
 
 // ----------------------------------------------------------------------------
+// SCHERMATA D'ATTESA NEUTRA PRIMA DELLE AZIONI
+// ----------------------------------------------------------------------------
+function completeDawnPrelude(room, roundNum) {
+  stopDawnPrelude();
+  state.dawnPreludeDoneRound = roundNum;
+  state.dawnPreludeStartedAt = null;
+  removeCalmPreludeView();
+  if (room) {
+    renderDawnActions(room);
+  }
+}
+
+function renderDawnCalmPrelude(room, roundNum) {
+  injectFullscreenVictoryStyles();
+  stopDawnTimer();
+
+  if (el.dawnActiveActorView) el.dawnActiveActorView.classList.add("hidden");
+  if (el.dawnGroupQuizView) el.dawnGroupQuizView.classList.add("hidden");
+  if (el.hostDawnForceBox) el.hostDawnForceBox.classList.add("hidden");
+
+  if (el.dawnStepEyebrow) {
+    el.dawnStepEyebrow.textContent = `ROUND ${roundNum} • SOGLIA DELLA NOTTE`;
+  }
+  if (el.dawnStepTitle) {
+    el.dawnStepTitle.textContent = "Un attimo di silenzio...";
+  }
+  if (el.dawnTimerText) {
+    el.dawnTimerText.textContent = "";
+  }
+  if (el.dawnTimerFill) {
+    el.dawnTimerFill.style.width = "100%";
+  }
+
+  const hostScreen = el.dawnScreen || document.getElementById("screen-dawn-actions");
+  if (!hostScreen) return;
+
+  let preludeBox = document.getElementById("dawnCalmPreludeBox");
+  if (!preludeBox) {
+    preludeBox = document.createElement("div");
+    preludeBox.id = "dawnCalmPreludeBox";
+    preludeBox.className = "calm-prelude-card";
+    preludeBox.innerHTML = `
+      <div class="eyebrow">SILENZIO DEL REGNO</div>
+      <p class="calm-prelude-quote">“È il momento prima della notte, dove tutto può accadere. Tieni gli occhi aperti”</p>
+      <div class="calm-prelude-track">
+        <div id="dawnPreludeProgressBar" class="calm-prelude-bar"></div>
+      </div>
+      <button id="skipDawnPreludeBtn" type="button" class="btn btn-outline btn-sm">Prosegui</button>
+    `;
+    hostScreen.appendChild(preludeBox);
+
+    const skipBtn = document.getElementById("skipDawnPreludeBtn");
+    if (skipBtn) {
+      skipBtn.addEventListener("click", () => {
+        SFX.click();
+        completeDawnPrelude(state.roomData || room, roundNum);
+      });
+    }
+  }
+
+  if (!state.dawnPreludeStartedAt) {
+    state.dawnPreludeStartedAt = Date.now();
+  }
+
+  const preludeDurationMs = 4200;
+  stopDawnPrelude();
+  state.dawnPreludeInterval = setInterval(() => {
+    const elapsed = Date.now() - state.dawnPreludeStartedAt;
+    const remainingRatio = Math.max(0, 1 - elapsed / preludeDurationMs);
+    const bar = document.getElementById("dawnPreludeProgressBar");
+    if (bar) {
+      bar.style.width = `${remainingRatio * 100}%`;
+    }
+    if (elapsed >= preludeDurationMs) {
+      completeDawnPrelude(state.roomData || room, roundNum);
+    }
+  }, 80);
+}
+
+// ----------------------------------------------------------------------------
 // AZIONI SEGRETE (#screen-dawn-actions)
 // ----------------------------------------------------------------------------
 function renderDawnActions(room) {
@@ -639,8 +974,16 @@ function renderDawnActions(room) {
     state.dawnSpyResult = null;
     state.dawnQuizChoiceId = null;
     state.dawnAdvancing = false;
+    state.dawnPreludeStartedAt = Date.now();
     SFX.dawn();
   }
+
+  if (state.dawnPreludeDoneRound !== roundNum) {
+    renderDawnCalmPrelude(room, roundNum);
+    return;
+  }
+
+  removeCalmPreludeView();
 
   const { actionType, actor, quizQuestion } = getDawnConfigForRound(roundNum, alivePlayers);
   const isActor = Boolean(actor && me && me.alive !== false && actor.id === state.playerId);
@@ -993,13 +1336,13 @@ function renderBriefing(me, players) {
   if (el.myFactionHeading) el.myFactionHeading.textContent = isTraitor ? "SEI UN TRADITORE" : "SEI UN FEDELE";
   if (el.myFactionDesc) {
     el.myFactionDesc.textContent = isTraitor
-      ? "Elimina i Fedeli senza farti scoprire. Hai un oggetto alibi di copertura per il dibattito."
+      ? "Elimina i Fedeli senza farti scoprire. Hai il Coltello e un oggetto di depistaggio."
       : "Indaga, confrontati con gli altri giocatori e vota per esiliare i Traditori.";
   }
 
   const items = Array.isArray(me.items) && me.items.length > 0 ? me.items : [SECRET_ITEMS[0]];
-  const primaryItem = items[0];
-  const alibiItem = items[1] || null;
+  const primaryItem = isTraitor ? { ...TRAITOR_KNIFE_ITEM } : items[0];
+  const alibiItem = isTraitor ? (items[1] || items[0]) : null;
 
   const itemImgBox = document.getElementById("initialItemImgBox");
   const itemNameEl = document.getElementById("initialItemName");
@@ -1202,8 +1545,23 @@ function renderChat(messagesList) {
 
 function renderGameOver(room, players) {
   const traitorsAlive = players.filter((p) => p.alive !== false && p.role === "traditore").length;
+  const isTraitorsWin = traitorsAlive > 0;
+
+  if (!state.victorySoundPlayed) {
+    state.victorySoundPlayed = true;
+    SFX.victory();
+  }
+
+  if (el.gameOverCard) {
+    el.gameOverCard.classList.toggle("victory-traitors", isTraitorsWin);
+    el.gameOverCard.classList.toggle("victory-faithful", !isTraitorsWin);
+    el.gameOverCard.scrollTop = 0;
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  renderVictorySparks(isTraitorsWin);
+
   if (el.winnerTitle && el.winnerSubtitle) {
-    if (traitorsAlive > 0) {
+    if (isTraitorsWin) {
       el.winnerTitle.textContent = "VINCONO I TRADITORI";
       el.winnerSubtitle.textContent = "L'ombra ha prevalso sul Conclave.";
     } else {
@@ -1216,7 +1574,7 @@ function renderGameOver(room, players) {
   el.finalRosterList.innerHTML = "";
   players.forEach((p) => {
     const charInfo = getCharacterById(p.characterId);
-    const avatarSrc = getPlayerRealAvatar(p);
+    const avatarSrc = p.avatarImg || charInfo.img;
     const row = document.createElement("li");
     row.className = "player-item";
     row.innerHTML = `
@@ -1254,10 +1612,13 @@ async function createRoom() {
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
   state.selectedVoteId = null;
+  state.dawnPreludeDoneRound = null;
+  state.dawnPreludeStartedAt = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
 
   const code = generateRoomCode();
+  const lobbyAvatarImg = getLobbyAvatarForPlayer(state.playerId, {});
   const roomPayload = {
     code,
     hostId: state.playerId,
@@ -1270,6 +1631,7 @@ async function createRoom() {
       [state.playerId]: {
         id: state.playerId,
         name,
+        lobbyAvatarImg,
         joinedAt: Date.now(),
         alive: true
       }
@@ -1315,12 +1677,18 @@ async function joinRoom() {
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
   state.selectedVoteId = null;
+  state.dawnPreludeDoneRound = null;
+  state.dawnPreludeStartedAt = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
+
+  const existingRoom = snap.val() || {};
+  const lobbyAvatarImg = getLobbyAvatarForPlayer(state.playerId, existingRoom.players || {});
 
   await rtdbSet(rtdbRef(db, `rooms/${code}/players/${state.playerId}`), {
     id: state.playerId,
     name,
+    lobbyAvatarImg,
     joinedAt: Date.now(),
     alive: true
   });
@@ -1362,8 +1730,11 @@ async function startGame() {
   hideError(el.lobbyError);
   state.identityRevealed = false;
   state.selectedVoteId = null;
+  state.dawnPreludeDoneRound = null;
+  state.dawnPreludeStartedAt = null;
   state.dawnActionDoneRound = null;
   state.dawnQuizSubmittedRound = null;
+  resetGameOverFullscreen();
 
   const traitorCount = el.traitorCountSelect ? (Number(el.traitorCountSelect.value) || 1) : 1;
   const assignedPlayers = assignRolesAndItems(room.players, traitorCount);
@@ -1582,6 +1953,8 @@ async function sendChatMessage(e) {
 async function leaveRoom() {
   SFX.click();
   stopDawnTimer();
+  removeCalmPreludeView();
+  resetGameOverFullscreen();
   const room = state.roomData;
   const code = state.roomCode;
 
@@ -1634,6 +2007,7 @@ function escapeAttr(str) {
 // EVENT LISTENERS
 // ----------------------------------------------------------------------------
 hideOverlay();
+injectFullscreenVictoryStyles();
 
 if (el.playerNameInput) el.playerNameInput.value = state.playerName;
 if (el.createRoomBtn) el.createRoomBtn.addEventListener("click", createRoom);
