@@ -119,6 +119,16 @@ const TRAITOR_KNIFE_ITEM = {
   desc: "L'arma del Traditore: letale nell'ombra e sempre nella tua dotazione."
 };
 
+const ROUND_TABLE_BG_CANDIDATES = [
+  "tavola_rotonda.jpg",
+  "tavola_rotonda.png",
+  "tavola_rotonda.jpeg",
+  "tavola.jpg",
+  "tavola.png",
+  "sfondo_tavola.jpg",
+  "sfondo_tavola.png"
+];
+
 // ----------------------------------------------------------------------------
 // AZIONI SEGRETE & QUIZ DEL REGNO
 // ----------------------------------------------------------------------------
@@ -248,11 +258,126 @@ function triggerVisualEffect(targetEl, className, duration = 900) {
   }, duration);
 }
 
-function injectFullscreenVictoryStyles() {
-  if (document.getElementById("traditore-victory-fx-style")) return;
+function injectRoundTableStyles() {
+  if (document.getElementById("traditore-round-table-style")) return;
   const style = document.createElement("style");
-  style.id = "traditore-victory-fx-style";
+  style.id = "traditore-round-table-style";
   style.textContent = `
+    .round-table-arena {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 360px;
+      margin: 12px auto 16px;
+      border-radius: 24px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at center, rgba(212, 168, 67, 0.18), rgba(16, 12, 24, 0.94) 72%);
+      border: 1px solid rgba(242, 196, 78, 0.28);
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65), 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .round-table-bg-layer {
+      position: absolute;
+      inset: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      opacity: 0.42;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .round-table-center-disc {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 146px;
+      height: 146px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 30%, rgba(122, 74, 34, 0.72), rgba(44, 24, 14, 0.92) 75%);
+      border: 2px solid rgba(242, 196, 78, 0.42);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .round-table-center-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f6dca0;
+      line-height: 1.3;
+    }
+
+    .round-table-seat {
+      position: absolute !important;
+      left: var(--seat-x, 50%);
+      top: var(--seat-y, 50%);
+      transform: translate(-50%, -50%) !important;
+      width: auto !important;
+      min-width: 78px;
+      max-width: 112px;
+      padding: 6px 8px !important;
+      margin: 0 !important;
+      border-radius: 14px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+      text-align: center;
+      background: rgba(20, 15, 30, 0.9) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+      z-index: 2;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .round-table-seat.selected {
+      border-color: #ffd166 !important;
+      box-shadow: 0 0 16px rgba(255, 209, 102, 0.55);
+      transform: translate(-50%, -50%) scale(1.06) !important;
+    }
+
+    .round-table-seat.dead {
+      opacity: 0.45;
+      filter: grayscale(0.75);
+    }
+
+    .round-table-seat .player-avatar-slot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .round-table-seat .seat-name {
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.15;
+      max-width: 98px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #fff8eb;
+    }
+
+    .round-table-seat .pill {
+      font-size: 0.62rem !important;
+      padding: 2px 6px !important;
+      line-height: 1.1;
+    }
+
     #screen-gameover.fullscreen-victory {
       position: fixed !important;
       inset: 0 !important;
@@ -392,6 +517,29 @@ function injectFullscreenVictoryStyles() {
     }
   `;
   document.head.appendChild(style);
+}
+
+function applyRoundTableBackground(arenaEl) {
+  if (!arenaEl) return;
+  let bgLayer = arenaEl.querySelector(".round-table-bg-layer");
+  if (!bgLayer) {
+    bgLayer = document.createElement("div");
+    bgLayer.className = "round-table-bg-layer";
+    arenaEl.prepend(bgLayer);
+  }
+
+  let idx = 0;
+  const tryNextCandidate = () => {
+    if (idx >= ROUND_TABLE_BG_CANDIDATES.length) return;
+    const candidateUrl = ROUND_TABLE_BG_CANDIDATES[idx++];
+    const probe = new Image();
+    probe.onload = () => {
+      bgLayer.style.backgroundImage = `url("${candidateUrl}")`;
+    };
+    probe.onerror = tryNextCandidate;
+    probe.src = candidateUrl;
+  };
+  tryNextCandidate();
 }
 
 function renderVictorySparks(isTraitorsWin) {
@@ -834,7 +982,7 @@ function renderGame(room) {
   if (el.phaseBanner) el.phaseBanner.classList.toggle("night-mode", isNight);
 
   if (room.status === "finished") {
-    injectFullscreenVictoryStyles();
+    injectRoundTableStyles();
     if (el.briefingCard) el.briefingCard.classList.add("hidden");
     if (el.gameplayCard) el.gameplayCard.classList.add("hidden");
     if (el.gameScreen) el.gameScreen.classList.remove("active");
@@ -869,7 +1017,7 @@ function renderGame(room) {
   });
 
   if (el.phaseKicker) el.phaseKicker.textContent = `TURNO ${room.round || 1} • ${isNight ? "NOTTE" : "GIORNO"}`;
-  if (el.phaseTitle) el.phaseTitle.textContent = isNight ? "Ombre sul Conclave" : "Consiglio e Votazione";
+  if (el.phaseTitle) el.phaseTitle.textContent = isNight ? "Ombre sul Conclave" : "Tavola Rotonda";
 
   renderTableSeats(room, players, alivePlayers, me, isNight);
   renderActionPanel(room, me, alivePlayers, isNight);
@@ -905,7 +1053,7 @@ function completeDawnPrelude(room, roundNum) {
 }
 
 function renderDawnCalmPrelude(room, roundNum) {
-  injectFullscreenVictoryStyles();
+  injectRoundTableStyles();
   stopDawnTimer();
 
   if (el.dawnActiveActorView) el.dawnActiveActorView.classList.add("hidden");
@@ -1378,12 +1526,42 @@ function renderBriefing(me, players) {
 
 function renderTableSeats(room, players, alivePlayers, me, isNight) {
   if (!el.tablePlayersGrid) return;
+  injectRoundTableStyles();
+
+  const arena = el.tableStage || el.tablePlayersGrid.parentElement;
+  if (arena) {
+    arena.classList.add("round-table-arena");
+    applyRoundTableBackground(arena);
+
+    let centerDisc = arena.querySelector(".round-table-center-disc");
+    if (!centerDisc) {
+      centerDisc = document.createElement("div");
+      centerDisc.className = "round-table-center-disc";
+      arena.appendChild(centerDisc);
+    }
+    centerDisc.innerHTML = `
+      <span class="round-table-center-label">
+        ${isNight ? "NOTTE<br>SULLA CORTE" : "TAVOLA<br>ROTONDA"}
+      </span>
+    `;
+  }
+
   el.tablePlayersGrid.innerHTML = "";
+  el.tablePlayersGrid.style.position = "static";
+  el.tablePlayersGrid.style.width = "100%";
+  el.tablePlayersGrid.style.height = "100%";
 
   const alreadyVoted = Boolean(me?.votedFor);
   const canVote = Boolean(!isNight && me && me.alive !== false && !alreadyVoted);
+  const totalSeats = Math.max(1, players.length);
+  const radiusX = 36;
+  const radiusY = 34;
 
-  players.forEach((p) => {
+  players.forEach((p, idx) => {
+    const angle = (2 * Math.PI * idx) / totalSeats - Math.PI / 2;
+    const seatX = 50 + radiusX * Math.cos(angle);
+    const seatY = 50 + radiusY * Math.sin(angle);
+
     const avatarSrc = getPlayerRealAvatar(p);
     const isSelf = p.id === state.playerId;
     const isDead = p.alive === false;
@@ -1392,7 +1570,9 @@ function renderTableSeats(room, players, alivePlayers, me, isNight) {
     const wasVotedByMe = me?.votedFor === p.id;
 
     const card = document.createElement("div");
-    card.className = `player-item${isDead ? " dead" : ""}${isSelf ? " me" : ""}${isSelected ? " selected" : ""}`;
+    card.className = `player-item round-table-seat${isDead ? " dead" : ""}${isSelf ? " me" : ""}${isSelected ? " selected" : ""}`;
+    card.style.setProperty("--seat-x", `${seatX.toFixed(1)}%`);
+    card.style.setProperty("--seat-y", `${seatY.toFixed(1)}%`);
     if (isSelectable) {
       card.style.cursor = "pointer";
     }
@@ -1409,12 +1589,10 @@ function renderTableSeats(room, players, alivePlayers, me, isNight) {
     }
 
     card.innerHTML = `
-      <span class="player-left">
-        <span class="player-avatar-slot">
-          <img src="${escapeAttr(avatarSrc)}" alt="${escapeAttr(p.name)}" class="avatar-img" onerror="this.style.display='none';" />
-        </span>
-        <span>${escapeHtml(p.name)}${isSelf ? " (Tu)" : ""}</span>
+      <span class="player-avatar-slot">
+        <img src="${escapeAttr(avatarSrc)}" alt="${escapeAttr(p.name)}" class="avatar-img" onerror="this.style.display='none';" />
       </span>
+      <span class="seat-name">${escapeHtml(p.name)}${isSelf ? " (Tu)" : ""}</span>
       <span class="pill">${escapeHtml(badgeText)}</span>
     `;
 
@@ -2002,7 +2180,7 @@ function escapeAttr(str) {
 // EVENT LISTENERS
 // ----------------------------------------------------------------------------
 hideOverlay();
-injectFullscreenVictoryStyles();
+injectRoundTableStyles();
 
 if (el.playerNameInput) el.playerNameInput.value = state.playerName;
 if (el.createRoomBtn) el.createRoomBtn.addEventListener("click", createRoom);
