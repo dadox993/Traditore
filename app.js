@@ -110,7 +110,6 @@ const SECRET_ITEMS = [
   { id: "stivali", name: "Stivali", img: "stivali.jpg", emoji: "🥾", desc: "Permettono di muoversi silenziosamente e senza lasciare impronte." }
 ];
 
-// Oggetto esclusivo assegnato in aggiunta al Traditore (insieme al Coltello)
 const TRAITOR_BONUS_ITEM = {
   id: "coltello_reliquia",
   name: "Pugnale del Traditore",
@@ -118,6 +117,47 @@ const TRAITOR_BONUS_ITEM = {
   emoji: "🗡️",
   desc: "Reliquia extra del Traditore: affila l'azione notturna e semina sospetti."
 };
+
+// ----------------------------------------------------------------------------
+// AZIONI SEGRETE DELL'ALBA & QUIZ DEL REGNO
+// ----------------------------------------------------------------------------
+const DAWN_ACTION_TYPES = [
+  {
+    id: "steal",
+    label: "Furto",
+    badge: "🕵️",
+    title: "Furto nell'Ombra",
+    instruction: "Scegli un giocatore vivo per rubare il suo oggetto principale e prenderlo con te."
+  },
+  {
+    id: "swap",
+    label: "Scambio",
+    badge: "🔄",
+    title: "Scambio Segreto",
+    instruction: "Scegli un giocatore vivo per scambiare il tuo oggetto principale con il suo."
+  },
+  {
+    id: "shuffle",
+    label: "Rimescolamento",
+    badge: "🎲",
+    title: "Rimescolamento del Regno",
+    instruction: "Conferma per mescolare di nascosto gli oggetti principali tra tutti i giocatori vivi."
+  },
+  {
+    id: "spy",
+    label: "Spionaggio",
+    badge: "🔭",
+    title: "Spionaggio all'Alba",
+    instruction: "Scegli un giocatore vivo: scoprirai solo se ha compiuto un'azione (e quale) oppure solo l'oggetto che ha in mano."
+  }
+];
+
+const DAWN_QUIZ_QUESTIONS = [
+  "Chi tra i presenti si farebbe impiccare per una battuta detta male?",
+  "Chi sembra avere più segreti nascosti sotto il mantello?",
+  "Chi difenderebbe la propria innocenza anche con l'acqua alla gola?",
+  "Chi farebbe un patto nell'ombra pur di salvarsi al prossimo voto?"
+];
 
 // ----------------------------------------------------------------------------
 // EFFETTI SONORI & VISIVI
@@ -207,13 +247,21 @@ const state = {
   soundEnabled: true,
   identityRevealed: false,
   unsubscribeRoom: null,
-  lastPhaseKey: null
+  lastPhaseKey: null,
+  dawnSelectedTargetId: null,
+  dawnActionDoneRound: null,
+  dawnSpyResult: null,
+  dawnQuizChoiceId: null,
+  dawnQuizSubmittedRound: null,
+  dawnTimerInterval: null,
+  dawnAdvancing: false
 };
 
 const el = {
   homeScreen: document.getElementById("screen-home") || document.getElementById("homeScreen"),
   lobbyScreen: document.getElementById("screen-lobby") || document.getElementById("lobbyScreen"),
   gameScreen: document.getElementById("screen-voting") || document.getElementById("gameScreen"),
+  dawnScreen: document.getElementById("screen-dawn-actions"),
   roomBadge: document.getElementById("roomBadge"),
   exitRoomBtn: document.getElementById("leaveBtn") || document.getElementById("exitRoomBtn"),
   soundToggleBtn: document.getElementById("soundToggleBtn"),
@@ -263,12 +311,40 @@ const el = {
   playAgainBtn: document.getElementById("playAgainBtn"),
   toastBanner: document.getElementById("toast") || document.getElementById("toastBanner"),
   slashOverlay: document.getElementById("assassinationSlashOverlay"),
-  slashHeadline: document.getElementById("assassinationHeadline")
+  slashHeadline: document.getElementById("assassinationHeadline"),
+  dawnStepEyebrow: document.getElementById("dawnStepEyebrow"),
+  dawnStepTitle: document.getElementById("dawnStepTitle"),
+  dawnTimerText: document.getElementById("dawnTimerText"),
+  dawnTimerFill: document.getElementById("dawnTimerFill"),
+  dawnActiveActorView: document.getElementById("dawnActiveActorView"),
+  dawnActorBadge: document.getElementById("dawnActorBadge"),
+  dawnActorHeadline: document.getElementById("dawnActorHeadline"),
+  dawnActorInstruction: document.getElementById("dawnActorInstruction"),
+  dawnTargetGrid: document.getElementById("dawnTargetGrid"),
+  dawnResultCard: document.getElementById("dawnResultCard"),
+  dawnResultIconBox: document.getElementById("dawnResultIconBox"),
+  dawnResultTitle: document.getElementById("dawnResultTitle"),
+  dawnResultDesc: document.getElementById("dawnResultDesc"),
+  dawnPrimaryActionBtn: document.getElementById("dawnPrimaryActionBtn"),
+  dawnGroupQuizView: document.getElementById("dawnGroupQuizView"),
+  dawnQuizQuestion: document.getElementById("dawnQuizQuestion"),
+  dawnQuizGrid: document.getElementById("dawnQuizGrid"),
+  dawnConfirmQuizBtn: document.getElementById("dawnConfirmQuizBtn"),
+  dawnQuizFeedback: document.getElementById("dawnQuizFeedback"),
+  hostDawnForceBox: document.getElementById("hostDawnForceBox"),
+  forceNextDawnStepBtn: document.getElementById("forceNextDawnStepBtn")
 };
 
 function hideOverlay() {
   if (el.slashOverlay) {
     el.slashOverlay.classList.add("hidden");
+  }
+}
+
+function stopDawnTimer() {
+  if (state.dawnTimerInterval) {
+    clearInterval(state.dawnTimerInterval);
+    state.dawnTimerInterval = null;
   }
 }
 
@@ -332,6 +408,14 @@ function getPlayerRealAvatar(player) {
   return charInfo.img;
 }
 
+function getDawnConfigForRound(roundNum, alivePlayers) {
+  const r = Math.max(1, Number(roundNum) || 1);
+  const actionType = DAWN_ACTION_TYPES[(r - 1) % DAWN_ACTION_TYPES.length];
+  const actor = alivePlayers.length > 0 ? alivePlayers[(r - 1) % alivePlayers.length] : null;
+  const quizQuestion = DAWN_QUIZ_QUESTIONS[(r - 1) % DAWN_QUIZ_QUESTIONS.length];
+  return { actionType, actor, quizQuestion };
+}
+
 // ----------------------------------------------------------------------------
 // ASSEGNAZIONE RANDOM PERSONAGGI & OGGETTI (oggetto extra al Traditore)
 // ----------------------------------------------------------------------------
@@ -389,11 +473,13 @@ function switchScreen(screenName) {
   if (screenName === "home" && el.homeScreen) el.homeScreen.classList.add("active");
   if (screenName === "lobby" && el.lobbyScreen) el.lobbyScreen.classList.add("active");
   if (screenName === "game" && el.gameScreen) el.gameScreen.classList.add("active");
+  if (screenName === "dawn" && el.dawnScreen) el.dawnScreen.classList.add("active");
 }
 
 function renderRoom() {
   const room = state.roomData;
   if (!room) {
+    stopDawnTimer();
     state.lastPhaseKey = null;
     if (el.roomBadge) el.roomBadge.classList.add("hidden");
     if (el.exitRoomBtn) el.exitRoomBtn.classList.add("hidden");
@@ -410,10 +496,15 @@ function renderRoom() {
   }
 
   if (room.status === "lobby") {
+    stopDawnTimer();
     state.lastPhaseKey = "lobby";
     switchScreen("lobby");
     renderLobby(room);
+  } else if (room.status === "playing" && room.phase === "dawn") {
+    switchScreen("dawn");
+    renderDawnActions(room);
   } else if (room.status === "playing" || room.status === "finished") {
+    stopDawnTimer();
     switchScreen("game");
     renderGame(room);
   }
@@ -527,6 +618,338 @@ function renderGame(room) {
   renderTableSeats(players, isNight);
   renderActionPanel(room, me, alivePlayers, isNight);
   renderChat(room.messages || []);
+}
+
+// ----------------------------------------------------------------------------
+// AZIONI SEGRETE DELL'ALBA (#screen-dawn-actions)
+// ----------------------------------------------------------------------------
+function renderDawnActions(room) {
+  const players = Object.values(room.players || {});
+  const alivePlayers = players.filter((p) => p.alive !== false);
+  const me = room.players?.[state.playerId];
+  const roundNum = room.round || 1;
+  const isHost = room.hostId === state.playerId;
+
+  const phaseKey = `${room.status}:${roundNum}:dawn`;
+  if (state.lastPhaseKey !== phaseKey) {
+    state.lastPhaseKey = phaseKey;
+    state.dawnSelectedTargetId = null;
+    state.dawnSpyResult = null;
+    state.dawnQuizChoiceId = null;
+    state.dawnAdvancing = false;
+    SFX.dawn();
+  }
+
+  const { actionType, actor, quizQuestion } = getDawnConfigForRound(roundNum, alivePlayers);
+  const isActor = Boolean(actor && me && me.alive !== false && actor.id === state.playerId);
+  const actionAlreadyDone = state.dawnActionDoneRound === roundNum;
+
+  if (el.dawnStepEyebrow) {
+    el.dawnStepEyebrow.textContent = `ALBA • ROUND ${roundNum} • AZIONI SEGRETE`;
+  }
+  if (el.dawnStepTitle) {
+    el.dawnStepTitle.textContent = actor
+      ? `${actor.name} compie una mossa nell'ombra...`
+      : "L'alba porta movimento tra gli oggetti...";
+  }
+
+  startDawnTimer(room, roundNum, isHost);
+
+  if (el.hostDawnForceBox) {
+    el.hostDawnForceBox.classList.toggle("hidden", !isHost);
+  }
+
+  if (isActor) {
+    if (el.dawnActiveActorView) el.dawnActiveActorView.classList.remove("hidden");
+    if (el.dawnGroupQuizView) el.dawnGroupQuizView.classList.add("hidden");
+
+    if (el.dawnActorBadge) el.dawnActorBadge.textContent = actionType.badge;
+    if (el.dawnActorHeadline) el.dawnActorHeadline.textContent = actionType.title;
+    if (el.dawnActorInstruction) el.dawnActorInstruction.textContent = actionType.instruction;
+
+    if (el.dawnTargetGrid) {
+      el.dawnTargetGrid.innerHTML = "";
+      const needsTarget = actionType.id !== "shuffle";
+      const targets = alivePlayers.filter((p) => p.id !== state.playerId);
+
+      if (needsTarget && !actionAlreadyDone) {
+        targets.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const selected = state.dawnSelectedTargetId === t.id;
+          btn.className = `btn ${selected ? "btn-primary" : "btn-outline"} btn-sm`;
+          btn.style.width = "100%";
+          btn.style.marginBottom = "8px";
+          btn.textContent = `${t.name} ${selected ? "✓ Selezionato" : ""}`;
+          btn.addEventListener("click", () => {
+            SFX.click();
+            state.dawnSelectedTargetId = t.id;
+            renderDawnActions(room);
+          });
+          el.dawnTargetGrid.appendChild(btn);
+        });
+      }
+    }
+
+    if (el.dawnResultCard) {
+      if (state.dawnSpyResult) {
+        el.dawnResultCard.classList.remove("hidden");
+        if (el.dawnResultIconBox) {
+          if (state.dawnSpyResult.img) {
+            el.dawnResultIconBox.innerHTML = `<img src="${escapeAttr(state.dawnSpyResult.img)}" alt="${escapeAttr(state.dawnSpyResult.name)}" class="avatar-img" onerror="this.style.display='none';" />`;
+          } else {
+            el.dawnResultIconBox.innerHTML = `<span>${escapeHtml(state.dawnSpyResult.emoji || "🔭")}</span>`;
+          }
+        }
+        if (el.dawnResultTitle) el.dawnResultTitle.textContent = state.dawnSpyResult.title;
+        if (el.dawnResultDesc) el.dawnResultDesc.textContent = state.dawnSpyResult.desc;
+      } else {
+        el.dawnResultCard.classList.add("hidden");
+      }
+    }
+
+    if (el.dawnPrimaryActionBtn) {
+      const canConfirm =
+        !actionAlreadyDone &&
+        (actionType.id === "shuffle" || Boolean(state.dawnSelectedTargetId));
+      el.dawnPrimaryActionBtn.disabled = !canConfirm;
+      el.dawnPrimaryActionBtn.textContent = actionAlreadyDone
+        ? "Azione completata — Attendi l'alba..."
+        : "Conferma Azione";
+    }
+  } else {
+    if (el.dawnActiveActorView) el.dawnActiveActorView.classList.add("hidden");
+    if (el.dawnGroupQuizView) el.dawnGroupQuizView.classList.remove("hidden");
+
+    if (el.dawnQuizQuestion) el.dawnQuizQuestion.textContent = quizQuestion;
+
+    const quizSubmitted = state.dawnQuizSubmittedRound === roundNum;
+    if (el.dawnQuizGrid) {
+      el.dawnQuizGrid.innerHTML = "";
+      alivePlayers
+        .filter((p) => p.id !== state.playerId)
+        .forEach((p) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const picked = state.dawnQuizChoiceId === p.id;
+          btn.className = `btn ${picked ? "btn-primary" : "btn-outline"} btn-sm`;
+          btn.style.width = "100%";
+          btn.style.marginBottom = "8px";
+          btn.disabled = quizSubmitted;
+          btn.textContent = `${p.name} ${picked ? "✓ Scelto" : ""}`;
+          btn.addEventListener("click", () => {
+            SFX.click();
+            state.dawnQuizChoiceId = p.id;
+            renderDawnActions(room);
+          });
+          el.dawnQuizGrid.appendChild(btn);
+        });
+    }
+
+    if (el.dawnConfirmQuizBtn) {
+      el.dawnConfirmQuizBtn.disabled = quizSubmitted || !state.dawnQuizChoiceId;
+      el.dawnConfirmQuizBtn.textContent = quizSubmitted ? "Risposta registrata" : "Conferma";
+    }
+
+    if (el.dawnQuizFeedback) {
+      if (quizSubmitted) {
+        el.dawnQuizFeedback.textContent = "La tua risposta è stata annotata mentre il regno si risveglia.";
+        el.dawnQuizFeedback.classList.remove("hidden");
+      } else {
+        el.dawnQuizFeedback.classList.add("hidden");
+      }
+    }
+  }
+}
+
+function startDawnTimer(room, roundNum, isHost) {
+  stopDawnTimer();
+  const durationSec = 25;
+  const startedAt = room.dawnStartedAt || Date.now();
+
+  const updateTick = async () => {
+    const elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
+    const remaining = Math.max(0, durationSec - elapsedSec);
+    const pct = Math.max(0, Math.min(100, (remaining / durationSec) * 100));
+
+    if (el.dawnTimerText) {
+      el.dawnTimerText.textContent = `${remaining}s`;
+      el.dawnTimerText.classList.toggle("urgent", remaining <= 6);
+    }
+    if (el.dawnTimerFill) {
+      el.dawnTimerFill.style.width = `${pct}%`;
+      el.dawnTimerFill.classList.toggle("urgent", remaining <= 6);
+    }
+
+    if (remaining <= 0 && isHost && !state.dawnAdvancing) {
+      state.dawnAdvancing = true;
+      stopDawnTimer();
+      await finishDawnPhase(room, roundNum);
+    }
+  };
+
+  updateTick();
+  state.dawnTimerInterval = setInterval(updateTick, 250);
+}
+
+function buildSpyExclusiveClue(targetPlayer, roundNum, room) {
+  const clueMode = Math.random() < 0.5 ? "action" : "item";
+  const roundActions = room.dawnActionsLog?.[roundNum] || {};
+  const recordedAction = roundActions[targetPlayer.id] || null;
+
+  if (clueMode === "action") {
+    if (recordedAction) {
+      const typeMeta = DAWN_ACTION_TYPES.find((t) => t.id === recordedAction.typeId);
+      const actionLabel = typeMeta ? typeMeta.label : recordedAction.typeId;
+      return {
+        emoji: typeMeta ? typeMeta.badge : "🕵️",
+        img: null,
+        name: targetPlayer.name,
+        title: `Azione rilevata su ${targetPlayer.name}`,
+        desc: `${targetPlayer.name} ha compiuto un'azione: ${actionLabel}.`
+      };
+    }
+    return {
+      emoji: "🤫",
+      img: null,
+      name: targetPlayer.name,
+      title: `Nessuna azione su ${targetPlayer.name}`,
+      desc: `${targetPlayer.name} non ha compiuto alcuna azione finora.`
+    };
+  }
+
+  const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
+    ? targetPlayer.items
+    : [SECRET_ITEMS[0]];
+  const heldItem = targetItems[0];
+
+  return {
+    emoji: heldItem.emoji || "🎒",
+    img: heldItem.img || null,
+    name: targetPlayer.name,
+    title: `Oggetto in mano a ${targetPlayer.name}`,
+    desc: `${targetPlayer.name} ha in mano: ${heldItem.name}.`
+  };
+}
+
+async function confirmDawnSecretAction() {
+  const room = state.roomData;
+  if (!room || room.phase !== "dawn") return;
+  const roundNum = room.round || 1;
+  if (state.dawnActionDoneRound === roundNum) return;
+
+  const players = Object.values(room.players || {});
+  const alivePlayers = players.filter((p) => p.alive !== false);
+  const { actionType, actor } = getDawnConfigForRound(roundNum, alivePlayers);
+  if (!actor || actor.id !== state.playerId) return;
+
+  SFX.reveal();
+  const playersMap = { ...(room.players || {}) };
+  const actorPlayer = playersMap[state.playerId];
+  if (!actorPlayer) return;
+
+  const actorItems = Array.isArray(actorPlayer.items) && actorPlayer.items.length > 0
+    ? [...actorPlayer.items]
+    : [{ ...SECRET_ITEMS[0] }];
+
+  const targetId = state.dawnSelectedTargetId;
+  const targetPlayer = targetId ? playersMap[targetId] : null;
+
+  let logText = null;
+
+  if (actionType.id === "steal" && targetPlayer) {
+    const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
+      ? [...targetPlayer.items]
+      : [{ ...SECRET_ITEMS[0] }];
+    const stolenItem = targetItems.shift();
+    actorItems.unshift(stolenItem);
+    playersMap[targetId] = { ...targetPlayer, items: targetItems };
+    playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
+    logText = "All'alba un oggetto è sparito da un possessore nell'ombra...";
+  } else if (actionType.id === "swap" && targetPlayer) {
+    const targetItems = Array.isArray(targetPlayer.items) && targetPlayer.items.length > 0
+      ? [...targetPlayer.items]
+      : [{ ...SECRET_ITEMS[0] }];
+    const myFirst = actorItems[0];
+    const theirFirst = targetItems[0];
+    actorItems[0] = theirFirst;
+    targetItems[0] = myFirst;
+    playersMap[targetId] = { ...targetPlayer, items: targetItems };
+    playersMap[state.playerId] = { ...actorPlayer, items: actorItems };
+    logText = "All'alba due oggetti si sono scambiati mano in segreto...";
+  } else if (actionType.id === "shuffle") {
+    const aliveIds = alivePlayers.map((p) => p.id);
+    const primaryPool = shuffleArray(
+      aliveIds.map((id) => {
+        const list = playersMap[id]?.items || [];
+        return list[0] || { ...SECRET_ITEMS[0] };
+      })
+    );
+    aliveIds.forEach((id, idx) => {
+      const list = Array.isArray(playersMap[id]?.items) ? [...playersMap[id].items] : [];
+      list[0] = primaryPool[idx];
+      playersMap[id] = { ...playersMap[id], items: list };
+    });
+    logText = "All'alba gli oggetti principali sono stati rimescolati nel castello.";
+  } else if (actionType.id === "spy" && targetPlayer) {
+    state.dawnSpyResult = buildSpyExclusiveClue(targetPlayer, roundNum, room);
+    logText = "Qualcuno ha scrutato nell'ombra durante l'alba...";
+  }
+
+  state.dawnActionDoneRound = roundNum;
+
+  const msgs = Array.isArray(room.messages)
+    ? [...room.messages]
+    : Object.values(room.messages || {});
+  if (logText) {
+    msgs.push({ text: logText, system: true, ts: Date.now() });
+  }
+
+  const prevLog = room.dawnActionsLog || {};
+  const prevRoundLog = prevLog[roundNum] || {};
+  const updatedDawnLog = {
+    ...prevLog,
+    [roundNum]: {
+      ...prevRoundLog,
+      [state.playerId]: {
+        typeId: actionType.id,
+        targetId: targetId || null,
+        ts: Date.now()
+      }
+    }
+  };
+
+  await rtdbUpdate(rtdbRef(db, `rooms/${room.code}`), {
+    players: playersMap,
+    messages: msgs,
+    dawnActionsLog: updatedDawnLog
+  });
+  showToast("Azione dell'alba completata.");
+  renderDawnActions(room);
+}
+
+async function confirmDawnQuizAnswer() {
+  const room = state.roomData;
+  if (!room || room.phase !== "dawn" || !state.dawnQuizChoiceId) return;
+  const roundNum = room.round || 1;
+  if (state.dawnQuizSubmittedRound === roundNum) return;
+
+  SFX.vote();
+  state.dawnQuizSubmittedRound = roundNum;
+  showToast("Risposta del quiz registrata.");
+  renderDawnActions(room);
+}
+
+async function finishDawnPhase(room, roundNum) {
+  const latestRoom = state.roomData || room;
+  if (!latestRoom || latestRoom.hostId !== state.playerId) return;
+
+  SFX.dawn();
+  await rtdbUpdate(rtdbRef(db, `rooms/${latestRoom.code}`), {
+    phase: "day",
+    round: roundNum || latestRoom.round || 1,
+    dawnStartedAt: null
+  });
 }
 
 function renderBriefing(me, players) {
@@ -780,6 +1203,8 @@ async function createRoom() {
   state.playerName = name;
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
+  state.dawnActionDoneRound = null;
+  state.dawnQuizSubmittedRound = null;
 
   const code = generateRoomCode();
   const roomPayload = {
@@ -838,6 +1263,8 @@ async function joinRoom() {
   state.playerName = name;
   localStorage.setItem("traditore_name", name);
   state.identityRevealed = false;
+  state.dawnActionDoneRound = null;
+  state.dawnQuizSubmittedRound = null;
 
   await rtdbSet(rtdbRef(db, `rooms/${code}/players/${state.playerId}`), {
     id: state.playerId,
@@ -882,6 +1309,8 @@ async function startGame() {
 
   hideError(el.lobbyError);
   state.identityRevealed = false;
+  state.dawnActionDoneRound = null;
+  state.dawnQuizSubmittedRound = null;
 
   const traitorCount = el.traitorCountSelect ? (Number(el.traitorCountSelect.value) || 1) : 1;
   const assignedPlayers = assignRolesAndItems(room.players, traitorCount);
@@ -891,6 +1320,7 @@ async function startGame() {
     phase: "briefing",
     round: 1,
     traitorCount,
+    dawnActionsLog: {},
     players: assignedPlayers,
     messages: [
       ...(Array.isArray(room.messages) ? room.messages : Object.values(room.messages || {})),
@@ -1047,11 +1477,13 @@ async function resolveNightAction() {
   });
 
   const nextStatus = checkWinnerStatus(playersMap);
+  const nextRound = (room.round || 1) + 1;
   await rtdbUpdate(rtdbRef(db, `rooms/${room.code}`), {
     players: playersMap,
-    phase: nextStatus === "finished" ? "gameover" : "day",
-    round: (room.round || 1) + 1,
+    phase: nextStatus === "finished" ? "gameover" : "dawn",
+    round: nextRound,
     status: nextStatus,
+    dawnStartedAt: nextStatus === "finished" ? null : Date.now(),
     messages: msgs
   });
 }
@@ -1094,6 +1526,7 @@ async function sendChatMessage(e) {
 
 async function leaveRoom() {
   SFX.click();
+  stopDawnTimer();
   const room = state.roomData;
   const code = state.roomCode;
 
@@ -1152,6 +1585,22 @@ if (el.joinRoomBtn) el.joinRoomBtn.addEventListener("click", joinRoom);
 if (el.startGameBtn) el.startGameBtn.addEventListener("click", startGame);
 if (el.playAgainBtn) el.playAgainBtn.addEventListener("click", startGame);
 if (el.exitRoomBtn) el.exitRoomBtn.addEventListener("click", leaveRoom);
+
+if (el.dawnPrimaryActionBtn) {
+  el.dawnPrimaryActionBtn.addEventListener("click", confirmDawnSecretAction);
+}
+if (el.dawnConfirmQuizBtn) {
+  el.dawnConfirmQuizBtn.addEventListener("click", confirmDawnQuizAnswer);
+}
+if (el.forceNextDawnStepBtn) {
+  el.forceNextDawnStepBtn.addEventListener("click", async () => {
+    const room = state.roomData;
+    if (!room || room.hostId !== state.playerId) return;
+    SFX.click();
+    stopDawnTimer();
+    await finishDawnPhase(room, room.round || 1);
+  });
+}
 
 if (el.slashOverlay) {
   el.slashOverlay.addEventListener("click", () => {
